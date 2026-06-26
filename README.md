@@ -11,6 +11,7 @@ pip install langchain-google-genai
 pip install langchain-google-community
 pip install pyowm
 pip install langchain-openai
+pip install serpapi
 ```
 
 ## Usage
@@ -26,3 +27,10 @@ If no city is provided, defaults to **Hong Kong**.
 Google API Keys are available at: https://aistudio.google.com/api-keys?project=gen-lang-client-0754932866.
 
 For the OpenWeatherMap API Key, visit: https://home.openweathermap.org/api_keys.
+
+SERPER DEV: https://serper.dev/dashboard 
+
+SERPER API: https://serpapi.com/manage-api-key
+
+## Keys
+
