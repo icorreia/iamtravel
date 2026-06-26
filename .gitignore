@@ -1,0 +1,14 @@
+# IntelliJ IDEA target artifacts and local configurations
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/dictionaries/
+.idea/shelf/
+
+# Ignore generated iml files if using Maven/Gradle
+*.iml
+.idea/modules.xml
+
+# CMake / Build outputs
+cmake-build-*/
+out/
+build/

@@ -1,0 +1,28 @@
+# iAMTravel
+
+A LangChain-based agent that retrieves weather and time information for cities using Google Gemini.
+
+## Installation
+
+```bash
+pip install langchain
+pip install python-dotenv
+pip install langchain-google-genai
+pip install langchain-google-community
+pip install pyowm
+pip install langchain-openai
+```
+
+## Usage
+
+```bash
+python main.py <city>
+```
+
+If no city is provided, defaults to **Hong Kong**.
+
+## Development Requirements
+
+Google API Keys are available at: https://aistudio.google.com/api-keys?project=gen-lang-client-0754932866.
+
+For the OpenWeatherMap API Key, visit: https://home.openweathermap.org/api_keys.

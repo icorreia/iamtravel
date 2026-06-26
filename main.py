@@ -1,0 +1,49 @@
+# Ensure all the API keys are loaded into memory.
+from dotenv import load_dotenv
+load_dotenv()
+
+from agents.iamtravel_agent import invoke_agent
+
+import sys
+import signal
+import uuid
+
+style = {
+    'reset': '\033[0m',
+    'bold': '\033[1m',
+    'cyan': '\033[96m',
+    'yellow': '\033[93m',
+    'green': '\033[92m'
+}
+
+# Global literals
+EXIT_COMMAND = "/exit"
+USER_PROMPT = f"{style['bold']}{style['cyan']}You:{style['reset']} "
+GOODBYE_MESSAGE = f" {style['bold']}{style['green']}Goodbye!{style['reset']}"
+
+def goodbye_message():
+    print(GOODBYE_MESSAGE)
+
+def signal_handler(sig, frame):
+    goodbye_message()
+    return sys.exit(0)
+
+def main():
+    print(
+        f"{style['bold']}{style['green']}Welcome to the iAMTravel Assistant!{style['reset']}"
+    )
+
+    print("Ask me anything about places, attractions, or travel tips.\n")
+
+    thread_id = str(uuid.uuid4())
+
+    while (question := input(USER_PROMPT)) != EXIT_COMMAND:
+        reply = invoke_agent(thread_id, question)
+        print(f"{style['bold']}{style['yellow']}iAMTravel:{style['reset']} {reply}\n")
+
+    goodbye_message()
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGINT, signal_handler)
+    main()
