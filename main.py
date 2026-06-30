@@ -1,8 +1,9 @@
 # Ensure all the API keys are loaded into memory.
 from dotenv import load_dotenv
+
 load_dotenv()
 
-from agents.iamtravel_agent import invoke_agent
+from agents.supervisor import invoke_supervisor, get_supervisor
 
 import sys
 import signal
@@ -36,9 +37,13 @@ def main():
     print("Ask me anything about places, attractions, or travel tips.\n")
 
     thread_id = str(uuid.uuid4())
+    config = {"configurable": {"thread_id": thread_id}}
+    supervisor = get_supervisor()
 
+    ###############################################################################################
+    # Run user interaction
     while (question := input(USER_PROMPT)) != EXIT_COMMAND:
-        reply = invoke_agent(thread_id, question)
+        reply = invoke_supervisor(supervisor, config, question)
         print(f"{style['bold']}{style['yellow']}iAMTravel:{style['reset']} {reply}\n")
 
     goodbye_message()

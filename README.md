@@ -12,6 +12,7 @@ pip install langchain-google-community
 pip install pyowm
 pip install langchain-openai
 pip install serpapi
+pip install -U langgraph
 ```
 
 ## Usage
