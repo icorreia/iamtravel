@@ -21,10 +21,12 @@ pip install -U langgraph
 ## Usage
 
 ```bash
-python main.py <city>
+python main.py
 ```
 
-If no city is provided, defaults to **Hong Kong**.
+This starts an interactive prompt. Ask about flights, best travel season/weather, or currency exchange. Special commands:
+- `/exit` — quit
+- `/default` — run a canned sample question
 
 ## Development Requirements
 
