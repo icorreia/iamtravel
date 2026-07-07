@@ -19,6 +19,7 @@ style = {
 
 # Global literals
 EXIT_COMMAND = "/exit"
+DEFAULT_QUESTION = "Today is July 01, 2026. What is the best flight between Lisbon and Hong Kong in August?"
 USER_PROMPT = f"{style['bold']}{style['cyan']}You:{style['reset']} "
 GOODBYE_MESSAGE = f" {style['bold']}{style['green']}Goodbye!{style['reset']}"
 
@@ -43,6 +44,10 @@ def main():
     ###############################################################################################
     # Run user interaction
     while (question := input(USER_PROMPT)) != EXIT_COMMAND:
+        if (question == "/default"):
+            question = DEFAULT_QUESTION
+            print(f"You have selected the default request: {DEFAULT_QUESTION}")
+
         reply = invoke_supervisor(supervisor, config, question)
         print(f"{style['bold']}{style['yellow']}iAMTravel:{style['reset']} {reply}\n")
 

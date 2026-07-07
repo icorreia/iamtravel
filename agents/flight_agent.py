@@ -7,6 +7,8 @@ agent = create_agent(
     model="google_genai:gemini-3.1-flash-lite",
     system_prompt="""
             You are an expert in booking the best flights.
+            
+            Always present the prices, the number of stops and total flight time.
         """,
     tools=[currency_information_tool, flight_information_tool]
 )

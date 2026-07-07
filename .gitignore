@@ -8,6 +8,7 @@
 .idea/tasks.xml
 .idea/dictionaries/
 .idea/shelf/
+.idea/
 
 # Ignore generated iml files if using Maven/Gradle
 *.iml

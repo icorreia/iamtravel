@@ -5,6 +5,9 @@ A LangChain-based agent that retrieves weather and time information for cities u
 ## Installation
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
+
 pip install langchain
 pip install python-dotenv
 pip install langchain-google-genai
