@@ -30,13 +30,9 @@ This starts an interactive prompt. Ask about flights, best travel season/weather
 
 ## Development Requirements
 
-Google API Keys are available at: https://aistudio.google.com/api-keys?project=gen-lang-client-0754932866.
+The keys required for this project can be managed from:
 
-For the OpenWeatherMap API Key, visit: https://home.openweathermap.org/api_keys.
-
-SERPER DEV: https://serper.dev/dashboard 
-
-SERPER API: https://serpapi.com/manage-api-key
-
-## Keys
-
+* Google API Keys are available at: https://aistudio.google.com/api-keys.
+* For the OpenWeatherMap API Key, visit: https://home.openweathermap.org/api_keys.
+* SERPER DEV: https://serper.dev/dashboard
+* SERPER API: https://serpapi.com/manage-api-key
