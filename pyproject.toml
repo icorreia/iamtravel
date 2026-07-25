@@ -1,0 +1,63 @@
+# Tool configuration only. Dependencies are still installed manually
+# (see README.md / CLAUDE.md); this file deliberately has no [project] table
+# so the repo is not treated as an installable package.
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = [".venv", ".idea"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort (import ordering)
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "C4",   # flake8-comprehensions
+    "SIM",  # flake8-simplify
+    "RUF",  # ruff-specific rules
+]
+ignore = [
+    "E501",  # long lines: the agent system prompts are prose, not code
+]
+
+[tool.ruff.lint.per-file-ignores]
+# main.py must call load_dotenv() before importing the agents, so its imports
+# cannot all sit at the top of the file.
+"main.py" = ["E402"]
+
+[tool.ruff.format]
+quote-style = "preserve"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = [
+    "--strict-markers",
+    "--strict-config",
+    "-ra",
+]
+markers = [
+    "network: tests that need real API keys and hit external services (deselected by default)",
+]
+
+[tool.coverage.run]
+# The repo root, so top-level main.py is measured alongside the packages.
+source = ["."]
+branch = true
+omit = ["tests/*", ".venv/*", "*/site-packages/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+# The suite currently covers 100% of statements and branches. The gate sits
+# below that on purpose, so a small uncovered addition is a review comment
+# rather than a broken pipeline.
+fail_under = 90
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+]

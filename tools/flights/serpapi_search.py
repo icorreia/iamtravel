@@ -1,10 +1,19 @@
-import os
-import serpapi
 import json
+import os
 
-def get_flight_data(current_country_code: str, current_city: str, destination: str,
-                    departure_airport_code: str, arrival_airport_code: str,
-                    outbound_date: str, currency: str, inbound_date: str = "") -> dict:
+import serpapi
+
+
+def get_flight_data(
+    current_country_code: str,
+    current_city: str,
+    destination: str,
+    departure_airport_code: str,
+    arrival_airport_code: str,
+    outbound_date: str,
+    currency: str,
+    inbound_date: str = "",
+) -> dict:
     client = serpapi.Client(api_key=os.getenv("SERP_API_KEY"))
 
     # google_flights types: "1" = round trip (requires inbound_date), "2" = one way.
@@ -14,7 +23,7 @@ def get_flight_data(current_country_code: str, current_city: str, destination: s
         "arrival_id": arrival_airport_code,
         "currency": currency,
         "type": "1" if inbound_date else "2",
-        "outbound_date": outbound_date
+        "outbound_date": outbound_date,
     }
     if inbound_date:
         params["inbound_date"] = inbound_date

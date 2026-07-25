@@ -3,19 +3,13 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from agents.supervisor import invoke_supervisor, get_supervisor
-
-import sys
 import signal
+import sys
 import uuid
 
-style = {
-    'reset': '\033[0m',
-    'bold': '\033[1m',
-    'cyan': '\033[96m',
-    'yellow': '\033[93m',
-    'green': '\033[92m'
-}
+from agents.supervisor import get_supervisor, invoke_supervisor
+
+style = {'reset': '\033[0m', 'bold': '\033[1m', 'cyan': '\033[96m', 'yellow': '\033[93m', 'green': '\033[92m'}
 
 # Global literals
 EXIT_COMMAND = "/exit"
@@ -23,17 +17,18 @@ DEFAULT_QUESTION = "Today is July 01, 2026. What is the best flight between Lisb
 USER_PROMPT = f"{style['bold']}{style['cyan']}You:{style['reset']} "
 GOODBYE_MESSAGE = f" {style['bold']}{style['green']}Goodbye!{style['reset']}"
 
+
 def goodbye_message():
     print(GOODBYE_MESSAGE)
+
 
 def signal_handler(sig, frame):
     goodbye_message()
     return sys.exit(0)
 
+
 def main():
-    print(
-        f"{style['bold']}{style['green']}Welcome to the iAMTravel Assistant!{style['reset']}"
-    )
+    print(f"{style['bold']}{style['green']}Welcome to the iAMTravel Assistant!{style['reset']}")
 
     print("Ask me anything about places, attractions, or travel tips.\n")
 
@@ -44,7 +39,7 @@ def main():
     ###############################################################################################
     # Run user interaction
     while (question := input(USER_PROMPT)) != EXIT_COMMAND:
-        if (question == "/default"):
+        if question == "/default":
             question = DEFAULT_QUESTION
             print(f"You have selected the default request: {DEFAULT_QUESTION}")
 

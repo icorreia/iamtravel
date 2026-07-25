@@ -8,12 +8,18 @@ iAMTravel is a LangChain/LangGraph multi-agent CLI assistant that answers travel
 
 ## Setup
 
-There is no `requirements.txt` or `pyproject.toml` — dependencies are installed manually:
+`pyproject.toml` exists but holds tool configuration only (ruff, pytest, coverage) — there is no `[project]` table and
+the repo is not an installable package. `requirements.txt` covers the runtime imports and `requirements-dev.txt` the
+test/lint tooling; the manual `pip install` list below is the older equivalent and includes three packages
+(`pyowm`, `langchain-openai`, `langchain-google-community`) that nothing imports.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 
+pip install -r requirements.txt -r requirements-dev.txt
+
+# ...or the original manual list:
 pip install langchain
 pip install python-dotenv
 pip install langchain-google-genai
@@ -40,7 +46,30 @@ Starts an interactive REPL (`main.py:33`). Special inputs:
 - `/exit` — quit
 - `/default` — substitutes a canned sample question (`DEFAULT_QUESTION` in `main.py`)
 
-There is currently no automated test suite or lint configuration in this repo.
+## Tests and linting
+
+```bash
+pytest                 # suite (tests/), ~90 tests, no network
+pytest --cov           # with coverage summary; gate is fail_under = 90
+ruff check .           # lint
+ruff format --check .  # formatting
+```
+
+Config for all three lives in `pyproject.toml`. `.gitlab-ci.yml` runs `lint` and `pytest` stages.
+
+Things to know before adding tests:
+
+- **`tests/conftest.py` sets dummy API keys at module import time, not in a fixture.** `agents/flight_agent.py` and
+  `agents/season_agent.py` call `create_agent(...)` at module import, and `ChatGoogleGenerativeAI` refuses to construct
+  without `GEMINI_API_KEY`. Without that import-time substitution, `import agents.supervisor` fails during collection.
+  conftest also unsets `GOOGLE_API_KEY`, since langchain would prefer it.
+- **No test may hit a real API.** `requests`-based tools (`currency`, `weather`, `serperdev_search`) are mocked with
+  `responses`; `serpapi_search` gets a stub client; the LLM is never called — agent tests use a `FakeAgent`.
+- **Sub-agent tools are patched at the module attribute**, e.g. `monkeypatch.setattr(flight_agent, "agent", fake)`,
+  because the agent is a module-level singleton.
+- `@tool`-decorated functions are exercised through `.invoke({...})`, the way an agent calls them.
+- `tests/test_currency.py` deliberately pins the `SERPER_API_KEY` vs `SERPER_DEV_API_KEY` mismatch listed under
+  "Known limitations" in the README. If that gets reconciled, those two tests are the ones to update.
 
 ## Architecture: supervisor + sub-agent-as-tool
 

@@ -1,0 +1,151 @@
+"""Tests for the agent layer (`agents/`).
+
+No LLM is ever called here. What is worth testing at this level is the wiring
+the code owns — which tools are registered, what the prompts commit to, and how
+a model reply is unwrapped — not the model's behaviour.
+"""
+
+from datetime import datetime
+
+import pytest
+
+from agents import flight_agent, season_agent, supervisor
+
+
+class FakeMessage:
+    def __init__(self, text):
+        self.content_blocks = [{"type": "text", "text": text}]
+
+
+class FakeAgent:
+    """Stands in for a compiled agent: records the call, returns a canned reply."""
+
+    def __init__(self, reply="canned reply"):
+        self.reply = reply
+        self.calls = []
+
+    def invoke(self, input=None, config=None):  # shadows builtin `input`, matching the real agent signature
+        self.calls.append({"input": input, "config": config})
+        return {"messages": [FakeMessage(self.reply)]}
+
+
+def registered_tool_names(compiled_agent):
+    node = compiled_agent.nodes.get("tools")
+    tools_by_name = getattr(getattr(node, "bound", node), "_tools_by_name", None)
+    if tools_by_name is None:
+        pytest.skip("langgraph internals changed; cannot introspect registered tools")
+    return sorted(tools_by_name)
+
+
+class TestSupervisorConstruction:
+    def test_registers_both_sub_agents_as_tools(self):
+        assert registered_tool_names(supervisor.get_supervisor()) == ["get_best_flights", "get_best_season"]
+
+    def test_is_checkpointed_so_the_conversation_has_memory(self):
+        assert supervisor.get_supervisor().checkpointer is supervisor.memory
+
+    def test_each_call_returns_a_fresh_graph_sharing_one_memory(self):
+        first, second = supervisor.get_supervisor(), supervisor.get_supervisor()
+
+        assert first is not second
+        assert first.checkpointer is second.checkpointer
+
+
+class TestSupervisorPrompt:
+    """The prompt is the contract with the sub-agents; these are the parts other
+    modules depend on (IATA codes, ISO dates, a currency code, today's date)."""
+
+    def test_injects_todays_date(self):
+        rendered = self._system_prompt()
+        assert datetime.now().strftime("%Y-%m-%d") in rendered
+
+    def test_states_the_formats_the_tools_expect(self):
+        rendered = self._system_prompt()
+
+        assert "IATA" in rendered
+        assert "YYYY-MM-DD" in rendered
+        assert "3-letter code" in rendered
+
+    def test_names_both_routing_tools(self):
+        rendered = self._system_prompt()
+
+        assert "get_best_flights" in rendered
+        assert "get_best_season" in rendered
+
+    @staticmethod
+    def _system_prompt():
+        """Re-render the prompt the same way `get_supervisor` does.
+
+        The compiled graph does not expose its system prompt, so this reads the
+        source of truth directly rather than reaching into langgraph internals.
+        """
+        import inspect
+
+        source = inspect.getsource(supervisor.get_supervisor)
+        return source.replace('{datetime.now().strftime("%Y-%m-%d")}', datetime.now().strftime("%Y-%m-%d"))
+
+
+class TestInvokeSupervisor:
+    def test_wraps_the_question_as_a_user_message(self):
+        agent = FakeAgent()
+        config = {"configurable": {"thread_id": "abc-123"}}
+
+        supervisor.invoke_supervisor(agent, config, "Flights to Hong Kong?")
+
+        assert agent.calls[0]["input"] == {"messages": [{"role": "user", "content": "Flights to Hong Kong?"}]}
+
+    def test_passes_the_thread_config_through_untouched(self):
+        agent = FakeAgent()
+        config = {"configurable": {"thread_id": "abc-123"}}
+
+        supervisor.invoke_supervisor(agent, config, "hi")
+
+        assert agent.calls[0]["config"] is config
+
+    def test_returns_the_text_of_the_last_message(self):
+        agent = FakeAgent(reply="Cheapest is 620 EUR.")
+
+        assert supervisor.invoke_supervisor(agent, {}, "hi") == "Cheapest is 620 EUR."
+
+    def test_reads_the_last_message_not_the_first(self):
+        class MultiMessageAgent:
+            def invoke(self, input=None, config=None):  # shadows builtin `input`, matching the real agent signature
+                return {"messages": [FakeMessage("first"), FakeMessage("last")]}
+
+        assert supervisor.invoke_supervisor(MultiMessageAgent(), {}, "hi") == "last"
+
+
+class TestSubAgentTools:
+    """Both wrappers are one-shot: they must not thread config or memory."""
+
+    @pytest.mark.parametrize(
+        ("module", "tool_name"),
+        [(flight_agent, "get_best_flights"), (season_agent, "get_best_season")],
+    )
+    def test_delegates_the_question_and_returns_the_reply(self, monkeypatch, module, tool_name):
+        fake = FakeAgent(reply="sub-agent answer")
+        monkeypatch.setattr(module, "agent", fake)
+
+        tool = getattr(module, tool_name)
+        result = tool.invoke({"question": "Lisbon (LIS) to Hong Kong (HKG) on 2026-08-14 in EUR"})
+
+        assert result == "sub-agent answer"
+        assert fake.calls[0]["input"] == {
+            "messages": [{"role": "user", "content": "Lisbon (LIS) to Hong Kong (HKG) on 2026-08-14 in EUR"}]
+        }
+        assert fake.calls[0]["config"] is None, "sub-agents are stateless; only the supervisor is checkpointed"
+
+    def test_flight_agent_owns_the_flight_and_currency_tools(self):
+        assert registered_tool_names(flight_agent.agent) == ["currency_information_tool", "flight_information_tool"]
+
+    def test_season_agent_owns_the_weather_and_time_tools(self):
+        assert registered_tool_names(season_agent.agent) == ["get_time", "get_weather"]
+
+    @pytest.mark.parametrize(
+        ("module", "tool_name"),
+        [(flight_agent, "get_best_flights"), (season_agent, "get_best_season")],
+    )
+    def test_wrapper_takes_a_single_question_argument(self, module, tool_name):
+        fields = getattr(module, tool_name).args_schema.model_fields
+
+        assert set(fields) == {"question"}

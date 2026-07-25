@@ -1,7 +1,8 @@
-from tools.currency import currency_information_tool
 from langchain.agents import create_agent
-from tools.flights.flights import flight_information_tool
 from langchain_core.tools import tool
+
+from tools.currency import currency_information_tool
+from tools.flights.flights import flight_information_tool
 
 agent = create_agent(
     model="google_genai:gemini-3.1-flash-lite",
@@ -26,8 +27,9 @@ agent = create_agent(
             Always present the prices, the number of stops and total flight time.
             Report the prices in the requested currency.
         """,
-    tools=[currency_information_tool, flight_information_tool]
+    tools=[currency_information_tool, flight_information_tool],
 )
+
 
 @tool
 def get_best_flights(question: str):
@@ -42,9 +44,7 @@ def get_best_flights(question: str):
     with SkyTeam')
     """
 
-    result = agent.invoke(
-        input={"messages": [{"role": "user", "content": question}]}
-    )
+    result = agent.invoke(input={"messages": [{"role": "user", "content": question}]})
     response = result["messages"][-1].content_blocks[0]["text"]
 
     return response

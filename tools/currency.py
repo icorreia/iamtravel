@@ -1,7 +1,9 @@
-from langchain.tools import tool
-import requests
-import os
 import json
+import os
+
+import requests
+from langchain.tools import tool
+
 
 def extract_currency_info(response_json: dict) -> str:
     summary = []
@@ -10,19 +12,14 @@ def extract_currency_info(response_json: dict) -> str:
             if snippet := result.get("snippet"):
                 summary.append(f"{snippet}")
 
-
     return "\n\n".join(summary)
+
 
 def get_currency_data(currency: str, destination_currency: str) -> str:
     url = "https://google.serper.dev/search"
 
-    payload = json.dumps({
-        "q": f"1 {currency} to {destination_currency} exchange rate"
-    })
-    headers = {
-        'X-API-KEY': os.getenv("SERPER_API_KEY"),
-        'Content-Type': 'application/json'
-    }
+    payload = json.dumps({"q": f"1 {currency} to {destination_currency} exchange rate"})
+    headers = {'X-API-KEY': os.getenv("SERPER_API_KEY"), 'Content-Type': 'application/json'}
 
     response = requests.request("POST", url, headers=headers, data=payload)
     summary = extract_currency_info(response.json())

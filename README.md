@@ -20,7 +20,16 @@ pip install serpapi
 pip install -U langgraph
 ```
 
-> There is no `requirements.txt` or `pyproject.toml` — dependencies are installed manually.
+Or, equivalently:
+
+```bash
+pip install -r requirements.txt      # runtime
+pip install -r requirements-dev.txt  # tests, coverage, lint
+```
+
+> `requirements.txt` lists only what the code actually imports. `pyowm`, `langchain-openai` and
+> `langchain-google-community` appear in the manual list above but are not imported anywhere, so they are omitted.
+> `pyproject.toml` holds tool configuration only (ruff, pytest, coverage) — the repo is not an installable package.
 
 ## Configuration
 
@@ -140,6 +149,50 @@ To add a new capability:
 3. instance plus a `@tool` wrapper) in `agents/`.
 3. If you created a new sub-agent, register it on the supervisor's `tools=[...]` in `agents/supervisor.py` and mention 
 4. the routing rule in the supervisor's system prompt.
+5. Add tests under `tests/` — see below.
+
+## Development
+
+```bash
+pip install -r requirements-dev.txt
+```
+
+### Tests
+
+```bash
+pytest                                   # run the suite
+pytest --cov                             # with a coverage summary
+pytest --cov --cov-report=html           # browsable report in htmlcov/
+pytest tests/test_flights_tool.py -v     # a single module
+```
+
+No test reaches a real API. `tests/conftest.py` replaces every API key with a dummy at import time and re-applies it
+per test, HTTP calls through `requests` are intercepted with [`responses`](https://github.com/getsentry/responses),
+and the SerpApi client is stubbed. That import-time substitution is also what makes the suite runnable at all:
+`agents/flight_agent.py` and `agents/season_agent.py` construct their model on import, which fails without a key.
+
+The suite deliberately does **not** call an LLM. What it covers is the code this repo owns — argument normalization,
+date validation, backend selection, response parsing, the REPL loop, and the agent wiring (which tools are registered,
+what the prompts commit to, how a reply is unwrapped). Model behaviour is not asserted on.
+
+Coverage is currently 100% of statements and branches; the pipeline gate (`fail_under`) sits at 90%.
+
+### Linting
+
+```bash
+ruff check .          # lint
+ruff check --fix .    # apply safe fixes
+ruff format .         # format
+ruff format --check . # verify formatting without writing
+```
+
+Configuration lives in `pyproject.toml`. `E501` (line length) is off because the agent system prompts are prose, and
+`main.py` is exempt from `E402` because it must call `load_dotenv()` before importing the agents.
+
+### CI
+
+`.gitlab-ci.yml` runs `lint` (ruff check + format check, published as a GitLab Code Quality report) and `pytest`
+(JUnit results plus a Cobertura coverage report) alongside the existing SAST and secret-detection jobs.
 
 ## Known limitations
 

@@ -1,0 +1,15 @@
+# Runtime dependencies.
+#
+# This list is what the code actually imports, so CI can build a working
+# environment. Note that `pyowm`, `langchain-openai` and
+# `langchain-google-community` are named in the manual setup instructions but
+# are not imported anywhere — they are deliberately left out here.
+#
+#   pip install -r requirements.txt
+
+langchain
+langgraph
+langchain-google-genai   # resolves the "google_genai:..." model strings
+python-dotenv
+requests
+serpapi

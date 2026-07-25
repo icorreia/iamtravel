@@ -1,0 +1,9 @@
+# Development-only dependencies (test suite, coverage, linting).
+# Runtime dependencies are installed manually — see README.md.
+#
+#   pip install -r requirements-dev.txt
+
+pytest>=8.0
+pytest-cov>=5.0
+responses>=0.25
+ruff>=0.6

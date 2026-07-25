@@ -1,6 +1,8 @@
-from langchain_core.tools import tool
-import requests
 import os
+
+import requests
+from langchain_core.tools import tool
+
 
 @tool
 def get_weather(city: str) -> str:
