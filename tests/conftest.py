@@ -31,10 +31,29 @@ DUMMY_ENV = {
     "SERP_API_KEY": "test-serpapi-key",
 }
 
+# Variables that must be *absent*, not dummied.
+#
 # `langchain-google-genai` reads GOOGLE_API_KEY before GEMINI_API_KEY. The
 # project standardizes on GEMINI_API_KEY, so GOOGLE_API_KEY must be absent —
 # otherwise a developer with it set locally would test a different code path.
-UNSET_ENV = ["GOOGLE_API_KEY"]
+#
+# The LANGSMITH_/LANGCHAIN_ pair disables tracing. LangChain traces every
+# `@tool` and every agent invocation through its callback manager, so a
+# developer with tracing enabled in their `.env` would otherwise ship a trace
+# to LangSmith for each test that calls `.invoke(...)` — real network traffic
+# out of the suite, and a real project polluted with test runs. A dummy API
+# key would not help: the flag is what has to be off.
+UNSET_ENV = [
+    "GOOGLE_API_KEY",
+    "LANGSMITH_TRACING",
+    "LANGSMITH_API_KEY",
+    "LANGSMITH_PROJECT",
+    "LANGSMITH_ENDPOINT",
+    # Deprecated aliases, still honoured by langsmith if present.
+    "LANGCHAIN_TRACING_V2",
+    "LANGCHAIN_API_KEY",
+    "LANGCHAIN_PROJECT",
+]
 
 
 def pytest_configure(config):

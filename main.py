@@ -33,7 +33,10 @@ def main():
     print("Ask me anything about places, attractions, or travel tips.\n")
 
     thread_id = str(uuid.uuid4())
-    config = {"configurable": {"thread_id": thread_id}}
+    # `configurable.thread_id` keys the supervisor's InMemorySaver; the metadata
+    # copy is what LangSmith reads to group a whole REPL session into one thread
+    # instead of one disconnected trace per question.
+    config = {"configurable": {"thread_id": thread_id}, "metadata": {"thread_id": thread_id}}
     supervisor = get_supervisor()
 
     ###############################################################################################

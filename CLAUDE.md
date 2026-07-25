@@ -46,6 +46,20 @@ Starts an interactive REPL (`main.py:33`). Special inputs:
 - `/exit` — quit
 - `/default` — substitutes a canned sample question (`DEFAULT_QUESTION` in `main.py`)
 
+## Observability (LangSmith)
+
+Tracing is opt-in and requires no code: set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` in `.env` and
+LangChain's callback manager exports every supervisor turn, sub-agent invocation and leaf `@tool` call as a nested
+trace. `LANGSMITH_PROJECT` names the bucket. `langsmith` is already a transitive dependency of `langchain`.
+
+`main.py` puts the per-run `thread_id` in **both** `configurable` (which keys the supervisor's `InMemorySaver`) and
+`metadata` (which is what LangSmith reads to group a REPL session into one thread). Keep both if you touch that config.
+
+`tests/conftest.py` unsets `LANGSMITH_*` and the deprecated `LANGCHAIN_*` aliases in `UNSET_ENV`. This matters:
+`tests/test_main.py` imports `main`, which calls `load_dotenv()`, so a developer with tracing on in their `.env` would
+otherwise emit a real trace for every test that calls `.invoke(...)`. Dummying the API key is not enough — the flag is
+what has to be off.
+
 ## Tests and linting
 
 ```bash

@@ -10,6 +10,7 @@
 langchain
 langgraph
 langchain-google-genai   # resolves the "google_genai:..." model strings
+langsmith                # tracing; already a langchain dep, pinned here because we opt into it
 python-dotenv
 requests
 serpapi
