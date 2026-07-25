@@ -43,8 +43,8 @@ cp .env.example .env
 | --- | --- | --- |
 | `GEMINI_API_KEY` | Gemini models (supervisor + sub-agents) | https://aistudio.google.com/api-keys |
 | `OPENWEATHERMAP_API_KEY` | Weather lookups | https://home.openweathermap.org/api_keys |
-| `SERPER_DEV_API_KEY` | Serper.dev search (flights, preferred backend) | https://serper.dev/dashboard |
-| `SERP_API_KEY` | SerpApi `google_flights` (flights fallback) | https://serpapi.com/manage-api-key |
+| `SERPER_DEV_API_KEY` | Serper.dev search (currency exchange; flights fallback) | https://serper.dev/dashboard |
+| `SERP_API_KEY` | SerpApi `google_flights` (flights, preferred backend) | https://serpapi.com/manage-api-key |
 
 `GEMINI_API_KEY` is required. Note that `langchain-google-genai` also accepts `GOOGLE_API_KEY` and gives it precedence 
 when both are set — if you have a stale `GOOGLE_API_KEY` exported in your shell, unset it or it will shadow 
@@ -136,8 +136,8 @@ Plain `@tool`-decorated functions that hit external APIs:
 
 **Flight backend selection** (`tools/flights/flights.py`) is by key precedence:
 
-1. `SERPER_DEV_API_KEY` set → `serperdev_search.py` (Serper.dev search)
-2. else `SERP_API_KEY` set → `serpapi_search.py` (SerpApi `google_flights` engine)
+1. `SERP_API_KEY` set → `serpapi_search.py` (SerpApi `google_flights` engine)
+2. else `SERPER_DEV_API_KEY` set → `serperdev_search.py` (Serper.dev search)
 3. else → returns `"No flight information available."`
 
 ### Extending
@@ -200,8 +200,6 @@ Configuration lives in `pyproject.toml`. `E501` (line length) is off because the
      to 3-letter IATA codes from the model's own knowledge, so an ambiguous city (multiple airports) or an obscure one 
      can yield the wrong code. The prompts tell the agents to ask rather than guess, but that is a prompt-level 
      guarantee only.
-- **`tools/currency.py` reads `SERPER_API_KEY`**, but `.env.example` defines `SERPER_DEV_API_KEY`. Unless you also 
-     set `SERPER_API_KEY`, currency lookups send an empty API key and return no snippets.
 - **`tools/time.py` is a placeholder** — it always answers "It's 9am", regardless of the city.
 - **`serperdev_search.py` prints the raw API response** to stdout, which is noisy during a REPL session.
 - Conversation memory is in-process only; restarting `main.py` starts a fresh thread.

@@ -19,7 +19,7 @@ def get_currency_data(currency: str, destination_currency: str) -> str:
     url = "https://google.serper.dev/search"
 
     payload = json.dumps({"q": f"1 {currency} to {destination_currency} exchange rate"})
-    headers = {'X-API-KEY': os.getenv("SERPER_API_KEY"), 'Content-Type': 'application/json'}
+    headers = {'X-API-KEY': os.getenv("SERPER_DEV_API_KEY"), 'Content-Type': 'application/json'}
 
     response = requests.request("POST", url, headers=headers, data=payload)
     summary = extract_currency_info(response.json())
@@ -41,5 +41,10 @@ def currency_information_tool(currency: str, destination_currency: str) -> str:
         destination_currency: The destination currency for the exchange rate eg "EUR"
     """
 
-    summary = get_currency_data(currency, destination_currency)
-    return summary
+    # Mirrors flight_information_tool: with no key the search would be rejected
+    # and the scrape would yield "", which reads to the agent like a successful
+    # lookup that found nothing. Say so explicitly instead.
+    if not os.getenv("SERPER_DEV_API_KEY"):
+        return "No exchange rate information available."
+
+    return get_currency_data(currency, destination_currency)

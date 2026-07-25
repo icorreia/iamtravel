@@ -65,5 +65,11 @@ def no_flight_api_keys(isolated_env):
 
 @pytest.fixture
 def serpapi_only(isolated_env):
-    """Leave only SERP_API_KEY set, to force the SerpApi backend."""
+    """Leave only SERP_API_KEY set."""
     isolated_env.delenv("SERPER_DEV_API_KEY", raising=False)
+
+
+@pytest.fixture
+def serperdev_only(isolated_env):
+    """Leave only SERPER_DEV_API_KEY set, to force the Serper.dev fallback."""
+    isolated_env.delenv("SERP_API_KEY", raising=False)

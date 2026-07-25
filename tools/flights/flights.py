@@ -58,8 +58,11 @@ def flight_information_tool(
     if inbound_date and inbound_date < outbound_date:
         return f"The return date {inbound_date} is before the departure date {outbound_date}. Ask the user to clarify the dates."
 
-    if os.getenv("SERPER_DEV_API_KEY"):
-        flight_info = serperdev_search.get_flight_data(
+    # *Order matters*: Currently, SERPER_DEV_API_KEY is required for the currency conversation.
+    # Therefore, we need to first check if the SERP_API_KEY is defined, otherwise,
+    # it will always default to the usage of SERPER_DEV_API_KEY.
+    if os.getenv("SERP_API_KEY"):
+        flight_info = serpapi_search.get_flight_data(
             current_country_code,
             current_city,
             destination,
@@ -69,8 +72,8 @@ def flight_information_tool(
             currency,
             inbound_date,
         )
-    elif os.getenv("SERP_API_KEY"):
-        flight_info = serpapi_search.get_flight_data(
+    elif os.getenv("SERPER_DEV_API_KEY"):
+        flight_info = serperdev_search.get_flight_data(
             current_country_code,
             current_city,
             destination,

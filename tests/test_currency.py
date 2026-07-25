@@ -52,30 +52,32 @@ class TestGetCurrencyData:
         assert "1 EUR = 8.85 HKD as of today." in summary
 
     @responses.activate
-    def test_reads_its_key_from_serper_api_key(self, isolated_env):
-        """Pins the known env-var mismatch documented in README.md.
-
-        This module reads `SERPER_API_KEY`, while the rest of the project (and
-        `.env.example`) uses `SERPER_DEV_API_KEY`. Until that is reconciled,
-        this test is what will fail if the name changes on either side.
-        """
-        isolated_env.setenv("SERPER_API_KEY", "currency-specific-key")
-        responses.post(SERPER_URL, json=SAMPLE_RESPONSE)
-
-        currency.get_currency_data("EUR", "HKD")
-
-        assert responses.calls[0].request.headers["X-API-KEY"] == "currency-specific-key"
-
-    @responses.activate
-    def test_serper_dev_api_key_alone_does_not_authenticate_the_call(self, isolated_env):
-        """The other half of the same mismatch: the shared key is not picked up."""
-        isolated_env.delenv("SERPER_API_KEY", raising=False)
+    def test_authenticates_with_the_shared_serper_dev_key(self, isolated_env):
+        """Currency and flight search hit the same Serper.dev endpoint, so they
+        must read the same variable — the one `.env.example` defines."""
         isolated_env.setenv("SERPER_DEV_API_KEY", "shared-serper-key")
         responses.post(SERPER_URL, json=SAMPLE_RESPONSE)
 
         currency.get_currency_data("EUR", "HKD")
 
-        assert responses.calls[0].request.headers.get("X-API-KEY") != "shared-serper-key"
+        assert responses.calls[0].request.headers["X-API-KEY"] == "shared-serper-key"
+
+    @responses.activate
+    def test_does_not_read_the_old_currency_specific_key(self, isolated_env):
+        """Guards against `SERPER_API_KEY` creeping back in.
+
+        Asserts which variable is read, nothing about success or failure: with
+        the correct name removed and only the old one set, its value must not
+        reach the wire. `SERPER_DEV_API_KEY` is unset here purely so that the
+        old name is the only candidate left in the environment.
+        """
+        isolated_env.delenv("SERPER_DEV_API_KEY", raising=False)
+        isolated_env.setenv("SERPER_API_KEY", "stale-currency-key")
+        responses.post(SERPER_URL, json=SAMPLE_RESPONSE)
+
+        currency.get_currency_data("EUR", "HKD")
+
+        assert responses.calls[0].request.headers.get("X-API-KEY") != "stale-currency-key"
 
 
 class TestCurrencyTool:
@@ -92,3 +94,39 @@ class TestCurrencyTool:
 
         assert set(fields) == {"currency", "destination_currency"}
         assert all(field.is_required() for field in fields.values())
+
+    @responses.activate
+    def test_missing_key_returns_a_message_instead_of_an_empty_summary(self, isolated_env):
+        """Mirrors flight_information_tool's "No flight information available."
+
+        Without the key the search is rejected and the scrape yields "", which
+        the agent cannot distinguish from a lookup that found nothing.
+        """
+        isolated_env.delenv("SERPER_DEV_API_KEY", raising=False)
+        responses.post(SERPER_URL, json=SAMPLE_RESPONSE)
+
+        result = currency.currency_information_tool.invoke({"currency": "EUR", "destination_currency": "HKD"})
+
+        assert result == "No exchange rate information available."
+
+    @responses.activate
+    def test_missing_key_short_circuits_before_any_request(self, isolated_env):
+        """No point spending a round trip on a call that cannot authenticate."""
+        isolated_env.delenv("SERPER_DEV_API_KEY", raising=False)
+        responses.post(SERPER_URL, json=SAMPLE_RESPONSE)
+
+        currency.currency_information_tool.invoke({"currency": "EUR", "destination_currency": "HKD"})
+
+        # `responses.CallList` has no __eq__ against a plain list, so `== []`
+        # would be False even when empty. Check emptiness directly.
+        assert not responses.calls
+
+    @responses.activate
+    def test_empty_key_is_treated_as_missing(self, isolated_env):
+        """An unset variable and one set to "" are the same failure."""
+        isolated_env.setenv("SERPER_DEV_API_KEY", "")
+        responses.post(SERPER_URL, json=SAMPLE_RESPONSE)
+
+        result = currency.currency_information_tool.invoke({"currency": "EUR", "destination_currency": "HKD"})
+
+        assert result == "No exchange rate information available."

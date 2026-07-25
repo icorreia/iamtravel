@@ -72,7 +72,7 @@ class TestArgumentNormalization:
             outbound_date=" 2026-08-14 ",
         )
 
-        _, _, _, departure, arrival, outbound, currency, inbound = captured_backends["serperdev"]
+        _, _, _, departure, arrival, outbound, currency, inbound = captured_backends["serpapi"]
         assert (departure, arrival, currency) == ("LIS", "HKG", "EUR")
         assert outbound == "2026-08-14"
         assert inbound == ""
@@ -80,7 +80,7 @@ class TestArgumentNormalization:
     def test_whitespace_only_inbound_date_means_one_way(self, captured_backends):
         call_tool(inbound_date="   ")
 
-        assert captured_backends["serperdev"][-1] == ""
+        assert captured_backends["serpapi"][-1] == ""
 
 
 class TestDateErrors:
@@ -114,21 +114,29 @@ class TestDateErrors:
     def test_same_day_return_is_allowed(self, captured_backends):
         call_tool(outbound_date="2026-08-14", inbound_date="2026-08-14")
 
-        assert "serperdev" in captured_backends
+        assert "serpapi" in captured_backends
 
 
 class TestBackendSelection:
-    def test_serper_dev_takes_priority_when_both_keys_are_set(self, captured_backends):
-        result = call_tool()
+    """SerpApi is checked first on purpose.
 
-        assert result == "serperdev result"
-        assert "serpapi" not in captured_backends
+    `SERPER_DEV_API_KEY` is also what `currency_information_tool` needs, so
+    setting it for currency must not silently move flight search onto the
+    Serper.dev backend. Serper.dev is the fallback for setups that have no
+    SerpApi key at all.
+    """
 
-    def test_falls_back_to_serpapi_when_only_that_key_is_set(self, serpapi_only, captured_backends):
+    def test_serpapi_takes_priority_when_both_keys_are_set(self, captured_backends):
         result = call_tool()
 
         assert result == "serpapi result"
         assert "serperdev" not in captured_backends
+
+    def test_falls_back_to_serperdev_when_only_that_key_is_set(self, serperdev_only, captured_backends):
+        result = call_tool()
+
+        assert result == "serperdev result"
+        assert "serpapi" not in captured_backends
 
     def test_returns_message_when_no_key_is_set(self, no_flight_api_keys, captured_backends):
         result = call_tool()
@@ -136,11 +144,15 @@ class TestBackendSelection:
         assert result == "No flight information available."
         assert not captured_backends
 
-    def test_both_backends_receive_the_same_argument_order(self, captured_backends, serpapi_only):
-        """The two backends share a signature; a drift here would be silent."""
+    def test_both_backends_receive_the_same_argument_order(self, captured_backends, serperdev_only):
+        """The two backends share a signature; a drift here would be silent.
+
+        SerpApi's side of this is covered by the default path above, which now
+        routes to it; this pins the Serper.dev fallback against the same tuple.
+        """
         call_tool(inbound_date="2026-08-28")
 
-        assert captured_backends["serpapi"] == (
+        assert captured_backends["serperdev"] == (
             "pt",
             "Lisbon, Portugal",
             "Hong Kong",

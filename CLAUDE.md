@@ -34,7 +34,7 @@ Copy `.env.example` to `.env` and fill in keys:
 - `GEMINI_API_KEY` — Gemini models (https://aistudio.google.com/api-keys). `langchain-google-genai` reads `GOOGLE_API_KEY` first and falls back to `GEMINI_API_KEY`; this project standardizes on `GEMINI_API_KEY`, so don't reintroduce `GOOGLE_API_KEY`.
 - `OPENWEATHERMAP_API_KEY` — weather lookups (https://home.openweathermap.org/api_keys)
 - `SERPER_DEV_API_KEY` — Serper.dev search (currency + flights)
-- `SERP_API_KEY` — SerpApi (flights fallback)
+- `SERP_API_KEY` — SerpApi (flights, preferred backend)
 
 ## Running
 
@@ -68,8 +68,8 @@ Things to know before adding tests:
 - **Sub-agent tools are patched at the module attribute**, e.g. `monkeypatch.setattr(flight_agent, "agent", fake)`,
   because the agent is a module-level singleton.
 - `@tool`-decorated functions are exercised through `.invoke({...})`, the way an agent calls them.
-- `tests/test_currency.py` deliberately pins the `SERPER_API_KEY` vs `SERPER_DEV_API_KEY` mismatch listed under
-  "Known limitations" in the README. If that gets reconciled, those two tests are the ones to update.
+- Currency and flight search share one `SERPER_DEV_API_KEY` — they hit the same Serper.dev endpoint.
+  `tests/test_currency.py` asserts both that the shared key is used and that the old `SERPER_API_KEY` name is not.
 
 ## Architecture: supervisor + sub-agent-as-tool
 
@@ -78,10 +78,10 @@ This is a hierarchical LangChain agent setup (`create_agent` from `langchain.age
 1. **Supervisor** (`agents/supervisor.py`) — top-level agent (`gemini-3.5-flash`) that owns the conversation. Its system prompt instructs it to extract departure city, destination city, and currency from the user's message, confirm dates/currency before proceeding, then route to one of two tools. It holds the actual conversational memory via `InMemorySaver`, keyed by a `thread_id` generated per process run in `main.py`.
 2. **Sub-agents exposed as tools** — `get_best_flights` (`agents/flight_agent.py`) and `get_best_season` (`agents/season_agent.py`) are themselves full `create_agent` instances (model `gemini-3.1-flash-lite`), each wrapped with `@tool` so the supervisor can call them like any other tool. Each sub-agent has its own system prompt and its own tool set, and is invoked as a one-shot `agent.invoke(...)` with no shared memory/checkpointer — the supervisor is the only place conversation state persists.
 3. **Leaf tools** (`tools/`) — plain `@tool`-decorated functions that hit external APIs:
-   - `tools/currency.py` — exchange rate via a Serper.dev Google search, scraping snippets from organic results.
+   - `tools/currency.py` — exchange rate via a Serper.dev Google search, scraping snippets from organic results. Returns "No exchange rate information available." when `SERPER_DEV_API_KEY` is unset, mirroring `flight_information_tool` rather than returning an empty scrape.
    - `tools/weather.py` — current weather via OpenWeatherMap.
    - `tools/time.py` — placeholder stub that always returns "It's 9am" (not a real implementation).
-   - `tools/flights/flights.py` — dispatches to one of two flight-search backends depending on which API key is set: `SERPER_DEV_API_KEY` (`serperdev_search.py`, Serper.dev) takes priority over `SERP_API_KEY` (`serpapi_search.py`, SerpApi's `google_flights` engine). If neither key is set, it returns a "no flight information available" string instead of erroring.
+   - `tools/flights/flights.py` — dispatches to one of two flight-search backends depending on which API key is set: `SERP_API_KEY` (`serpapi_search.py`, SerpApi's `google_flights` engine) takes priority over `SERPER_DEV_API_KEY` (`serperdev_search.py`, Serper.dev). If neither key is set, it returns a "no flight information available" string instead of erroring. **The order is deliberate**: `SERPER_DEV_API_KEY` is also what `currency_information_tool` needs, so checking it first would mean that enabling currency lookups silently moved flight search onto the Serper.dev backend.
 
 When adding a new capability, the pattern is: write a leaf `@tool` function in `tools/`, then either add it to an existing sub-agent's tool list or create a new sub-agent (agent + `@tool` wrapper) in `agents/` and register it on the supervisor in `agents/supervisor.py`.
 
