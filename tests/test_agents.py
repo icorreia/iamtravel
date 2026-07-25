@@ -5,7 +5,11 @@ the code owns — which tools are registered, what the prompts commit to, and ho
 a model reply is unwrapped — not the model's behaviour.
 """
 
+import os
+import subprocess
+import sys
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
@@ -115,6 +119,44 @@ class TestInvokeSupervisor:
         assert supervisor.invoke_supervisor(MultiMessageAgent(), {}, "hi") == "last"
 
 
+class TestLazyConstruction:
+    """The sub-agents build their model on first use, not at import.
+
+    This is what lets the modules be imported without credentials — the property
+    the `get_agent()` indirection exists to provide.
+    """
+
+    def test_modules_import_without_any_api_key(self):
+        """Run in a subprocess: the point is a clean interpreter with no key."""
+        env = {k: v for k, v in os.environ.items() if k not in ("GEMINI_API_KEY", "GOOGLE_API_KEY")}
+        repo_root = Path(__file__).resolve().parent.parent
+
+        result = subprocess.run(
+            [sys.executable, "-c", "import agents.flight_agent, agents.season_agent, agents.supervisor"],
+            cwd=repo_root,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+
+        assert result.returncode == 0, f"import required a key:\n{result.stderr}"
+
+    def test_building_without_a_key_still_fails_loudly(self, isolated_env):
+        """Laziness defers the key requirement; it does not remove it."""
+        isolated_env.delenv("GEMINI_API_KEY", raising=False)
+        flight_agent.get_agent.cache_clear()
+
+        with pytest.raises(Exception, match=r"[Aa]pi.?key"):
+            flight_agent.get_agent()
+
+        flight_agent.get_agent.cache_clear()
+
+    @pytest.mark.parametrize("module", [flight_agent, season_agent])
+    def test_agent_is_built_once_and_reused(self, module):
+        """`lru_cache` keeps the build-once behaviour of the old module-level form."""
+        assert module.get_agent() is module.get_agent()
+
+
 class TestSubAgentTools:
     """Both wrappers are one-shot: they must not thread config or memory."""
 
@@ -124,7 +166,7 @@ class TestSubAgentTools:
     )
     def test_delegates_the_question_and_returns_the_reply(self, monkeypatch, module, tool_name):
         fake = FakeAgent(reply="sub-agent answer")
-        monkeypatch.setattr(module, "agent", fake)
+        monkeypatch.setattr(module, "get_agent", lambda: fake)
 
         tool = getattr(module, tool_name)
         result = tool.invoke({"question": "Lisbon (LIS) to Hong Kong (HKG) on 2026-08-14 in EUR"})
@@ -136,10 +178,13 @@ class TestSubAgentTools:
         assert fake.calls[0]["config"] is None, "sub-agents are stateless; only the supervisor is checkpointed"
 
     def test_flight_agent_owns_the_flight_and_currency_tools(self):
-        assert registered_tool_names(flight_agent.agent) == ["currency_information_tool", "flight_information_tool"]
+        assert registered_tool_names(flight_agent.get_agent()) == [
+            "currency_information_tool",
+            "flight_information_tool",
+        ]
 
     def test_season_agent_owns_the_weather_and_time_tools(self):
-        assert registered_tool_names(season_agent.agent) == ["get_time", "get_weather"]
+        assert registered_tool_names(season_agent.get_agent()) == ["get_time", "get_weather"]
 
     @pytest.mark.parametrize(
         ("module", "tool_name"),

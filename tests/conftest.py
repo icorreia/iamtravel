@@ -1,21 +1,22 @@
 """Shared test setup.
 
-Two things happen here, and the order matters:
+Every real API key is scrubbed from the environment and replaced with an
+obvious dummy, in two places:
 
-1. At *import* time we scrub every real API key out of the environment and
-   substitute obvious dummies. `agents/flight_agent.py` and
-   `agents/season_agent.py` build their `create_agent(...)` instance at module
-   import time, and `ChatGoogleGenerativeAI` refuses to construct without
-   `GEMINI_API_KEY`/`GOOGLE_API_KEY`. conftest.py is imported before the test
-   modules are collected, so setting the variables here is what makes
-   `import agents.supervisor` work at all. Doing it in a fixture would be too
-   late.
+1. `pytest_configure`, which pytest calls before it imports any test module.
+   This exists purely as a safety net. `tests/test_main.py` imports `main`,
+   which calls `load_dotenv()` at import — so without this, a developer's real
+   `.env` would be loaded into the environment during collection.
 
-2. An autouse fixture re-applies the same scrubbing per test, so a test that
-   mutates the environment cannot leak into the next one.
+2. An autouse fixture that re-applies the same scrubbing per test, so a test
+   that mutates the environment cannot leak into the next one.
 
-The scrubbing is also a safety net: no test should ever reach a real API with
-the developer's real credentials, even if a request slips past its mock.
+No test should ever reach a real API with real credentials, even if a request
+slips past its mock.
+
+Note that (1) is *not* load-bearing for imports: the sub-agents build their
+model lazily via `get_agent()`, so `import agents.supervisor` succeeds with no
+key at all. `test_agents.py` asserts that directly.
 """
 
 import os
@@ -36,14 +37,12 @@ DUMMY_ENV = {
 UNSET_ENV = ["GOOGLE_API_KEY"]
 
 
-def _apply_test_env() -> None:
+def pytest_configure(config):
+    """Scrub real credentials before any test module is imported."""
     for name in UNSET_ENV:
         os.environ.pop(name, None)
     for name, value in DUMMY_ENV.items():
         os.environ[name] = value
-
-
-_apply_test_env()
 
 
 @pytest.fixture(autouse=True)

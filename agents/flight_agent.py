@@ -1,12 +1,27 @@
+from functools import lru_cache
+
 from langchain.agents import create_agent
 from langchain_core.tools import tool
 
 from tools.currency import currency_information_tool
 from tools.flights.flights import flight_information_tool
 
-agent = create_agent(
-    model="google_genai:gemini-3.1-flash-lite",
-    system_prompt="""
+
+@lru_cache(maxsize=1)
+def get_agent():
+    """Build the flight sub-agent, once per process, on first use.
+
+    Deferred rather than assigned at module level so that importing this module
+    does not require a key: `create_agent` resolves the model string eagerly and
+    `ChatGoogleGenerativeAI` validates `GEMINI_API_KEY` in its constructor, so a
+    module-level call makes `import agents.flight_agent` fail without one.
+
+    `lru_cache` preserves the build-once behaviour of the module-level form —
+    without it the agent would be reconstructed on every tool call.
+    """
+    return create_agent(
+        model="google_genai:gemini-3.1-flash-lite",
+        system_prompt="""
             You are an expert in booking the best flights.
 
             Before calling flight_information_tool, convert both the departure city and the
@@ -27,8 +42,8 @@ agent = create_agent(
             Always present the prices, the number of stops and total flight time.
             Report the prices in the requested currency.
         """,
-    tools=[currency_information_tool, flight_information_tool],
-)
+        tools=[currency_information_tool, flight_information_tool],
+    )
 
 
 @tool
@@ -44,7 +59,7 @@ def get_best_flights(question: str):
     with SkyTeam')
     """
 
-    result = agent.invoke(input={"messages": [{"role": "user", "content": question}]})
+    result = get_agent().invoke(input={"messages": [{"role": "user", "content": question}]})
     response = result["messages"][-1].content_blocks[0]["text"]
 
     return response

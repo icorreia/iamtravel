@@ -59,14 +59,14 @@ Config for all three lives in `pyproject.toml`. `.gitlab-ci.yml` runs `lint` and
 
 Things to know before adding tests:
 
-- **`tests/conftest.py` sets dummy API keys at module import time, not in a fixture.** `agents/flight_agent.py` and
-  `agents/season_agent.py` call `create_agent(...)` at module import, and `ChatGoogleGenerativeAI` refuses to construct
-  without `GEMINI_API_KEY`. Without that import-time substitution, `import agents.supervisor` fails during collection.
-  conftest also unsets `GOOGLE_API_KEY`, since langchain would prefer it.
+- **`tests/conftest.py` scrubs real keys in `pytest_configure`, before any test module is imported.** This is a safety
+  net, not a workaround: `tests/test_main.py` imports `main`, which calls `load_dotenv()`, so without it a developer's
+  real `.env` would enter the environment during collection. It also unsets `GOOGLE_API_KEY`, which langchain would
+  otherwise prefer over `GEMINI_API_KEY`. An autouse fixture re-applies the same scrubbing per test.
 - **No test may hit a real API.** `requests`-based tools (`currency`, `weather`, `serperdev_search`) are mocked with
   `responses`; `serpapi_search` gets a stub client; the LLM is never called — agent tests use a `FakeAgent`.
-- **Sub-agent tools are patched at the module attribute**, e.g. `monkeypatch.setattr(flight_agent, "agent", fake)`,
-  because the agent is a module-level singleton.
+- **Sub-agent tools are patched at the factory**, e.g. `monkeypatch.setattr(flight_agent, "get_agent", lambda: fake)`.
+  If a test needs the real agent, call `get_agent.cache_clear()` afterwards so a stale instance is not reused.
 - `@tool`-decorated functions are exercised through `.invoke({...})`, the way an agent calls them.
 - Currency and flight search share one `SERPER_DEV_API_KEY` — they hit the same Serper.dev endpoint.
   `tests/test_currency.py` asserts both that the shared key is used and that the old `SERPER_API_KEY` name is not.
@@ -76,7 +76,9 @@ Things to know before adding tests:
 This is a hierarchical LangChain agent setup (`create_agent` from `langchain.agents`), not a single flat agent:
 
 1. **Supervisor** (`agents/supervisor.py`) — top-level agent (`gemini-3.5-flash`) that owns the conversation. Its system prompt instructs it to extract departure city, destination city, and currency from the user's message, confirm dates/currency before proceeding, then route to one of two tools. It holds the actual conversational memory via `InMemorySaver`, keyed by a `thread_id` generated per process run in `main.py`.
-2. **Sub-agents exposed as tools** — `get_best_flights` (`agents/flight_agent.py`) and `get_best_season` (`agents/season_agent.py`) are themselves full `create_agent` instances (model `gemini-3.1-flash-lite`), each wrapped with `@tool` so the supervisor can call them like any other tool. Each sub-agent has its own system prompt and its own tool set, and is invoked as a one-shot `agent.invoke(...)` with no shared memory/checkpointer — the supervisor is the only place conversation state persists.
+2. **Sub-agents exposed as tools** — `get_best_flights` (`agents/flight_agent.py`) and `get_best_season` (`agents/season_agent.py`) are themselves full `create_agent` instances (model `gemini-3.1-flash-lite`), each wrapped with `@tool` so the supervisor can call them like any other tool. Each sub-agent has its own system prompt and its own tool set, and is invoked as a one-shot `get_agent().invoke(...)` with no shared memory/checkpointer — the supervisor is the only place conversation state persists.
+
+   **Each sub-agent is built lazily by an `@lru_cache(maxsize=1)`-decorated `get_agent()`, not assigned at module level.** LangChain's subagents guide shows the module-level form, but that makes `import agents.flight_agent` fail without `GEMINI_API_KEY` — `create_agent` resolves the model string eagerly and `ChatGoogleGenerativeAI` validates the key in its constructor. Keep the factory when adding a sub-agent, and keep the `lru_cache`: without it the agent is rebuilt on every tool call. `@tool` reads only the wrapped function's signature and docstring, so this never affects tool registration.
 3. **Leaf tools** (`tools/`) — plain `@tool`-decorated functions that hit external APIs:
    - `tools/currency.py` — exchange rate via a Serper.dev Google search, scraping snippets from organic results. Returns "No exchange rate information available." when `SERPER_DEV_API_KEY` is unset, mirroring `flight_information_tool` rather than returning an empty scrape.
    - `tools/weather.py` — current weather via OpenWeatherMap.

@@ -1,16 +1,25 @@
+from functools import lru_cache
+
 from langchain.agents import create_agent
 from langchain_core.tools import tool
 
 from tools.time import get_time
 from tools.weather import get_weather
 
-agent = create_agent(
-    model="google_genai:gemini-3.1-flash-lite",
-    system_prompt="""
+
+@lru_cache(maxsize=1)
+def get_agent():
+    """Build the season sub-agent, once per process, on first use.
+
+    See `agents.flight_agent.get_agent` for why construction is deferred.
+    """
+    return create_agent(
+        model="google_genai:gemini-3.1-flash-lite",
+        system_prompt="""
             You are an expert in choosing the best season for a destination.
         """,
-    tools=[get_weather, get_time],
-)
+        tools=[get_weather, get_time],
+    )
 
 
 @tool
@@ -23,7 +32,7 @@ def get_best_season(question: str):
     Input: Best season request (e.g., 'When is the perfect time to travel to the Maldives')
     """
 
-    result = agent.invoke(input={"messages": [{"role": "user", "content": question}]})
+    result = get_agent().invoke(input={"messages": [{"role": "user", "content": question}]})
     response = result["messages"][-1].content_blocks[0]["text"]
 
     return response

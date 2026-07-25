@@ -115,8 +115,30 @@ The supervisor is the **only** place conversation state lives. It holds an `InMe
 
 `get_best_flights` and `get_best_season` are themselves full `create_agent` instances (`gemini-3.1-flash-lite`), each 
 wrapped with `@tool` so the supervisor can call them like any other tool. Each has its own system prompt and its own 
-tool set, and is invoked one-shot via `agent.invoke(...)` with **no checkpointer** — sub-agents are stateless 
+tool set, and is invoked one-shot via `get_agent().invoke(...)` with **no checkpointer** — sub-agents are stateless 
 between calls.
+
+**Sub-agents are constructed lazily.** LangChain's own [subagents 
+guide](https://docs.langchain.com/oss/python/langchain/multi-agent/subagents) assigns the `create_agent(...)` result 
+to a module-level variable, but that makes construction a side effect of import: `create_agent` resolves the model 
+string immediately and `ChatGoogleGenerativeAI` validates the API key in its constructor, so `import 
+agents.flight_agent` raises without `GEMINI_API_KEY` set. This project instead wraps each one in a factory:
+
+```python
+@lru_cache(maxsize=1)
+def get_agent():
+    return create_agent(model="google_genai:gemini-3.1-flash-lite", ...)
+```
+
+`@lru_cache(maxsize=1)` matters: without it the agent would be rebuilt on every tool call, where the module-level form 
+built it once. The cache keeps that build-once behaviour while deferring the work — and the key requirement — to first 
+use.
+
+This is deliberate deviation from the documented pattern, for testability. The modules can now be imported for 
+introspection with no credentials at all, which is what lets the test suite collect without a key; `@tool` only ever 
+reads the wrapped function's signature and docstring, so the tool objects the supervisor registers are unaffected. 
+Laziness defers the key requirement rather than removing it — `get_agent()` still raises without one. Both properties 
+are asserted in `tests/test_agents.py::TestLazyConstruction`.
 
 | Sub-agent | Role | Tools |
 | --- | --- | --- |
