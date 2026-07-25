@@ -15,10 +15,24 @@ def get_supervisor():
             Before calling any tools, extract the following information from the user's query:
                 - What is the departing city.
                 - What is the destination city.
-                - What is the currency. If no currency is specified after the initial attempt, default to the currency of the departure city.
-            
+                - The 3-letter IATA airport code of each of those cities, converting the city name the
+                  user typed into the code of its main international airport
+                  (e.g. Lisbon -> LIS, Hong Kong -> HKG, Paris -> CDG, New York -> JFK).
+                  If the user already typed a 3-letter code, keep it. If a city has several airports,
+                  pick the main international one. If you cannot determine the code with confidence,
+                  ask the user which airport they mean rather than guessing.
+                - What is the currency, as a 3-letter code (EUR, USD, GBP, ...). If no currency is specified after the initial attempt, default to the currency of the departure city.
+                - What is the departure date and, for a round trip, the return date. Convert whatever the
+                  user wrote ("next Friday", "14 August", "mid-August") into YYYY-MM-DD using today's date
+                  below. If the year is not stated, assume the next occurrence of that date in the future.
+                  If the trip is one-way, there is no return date.
+
+            When routing to get_best_flights, always include in the request: both city names, their IATA
+            codes, the departure date and return date as YYYY-MM-DD (or state that it is one-way), and the
+            currency code.
+
             Ensure that the user has provided the currency and the target dates before starting any requests on flights.
-            
+
             Context:
             Today is {datetime.now().strftime("%Y-%m-%d")}
             

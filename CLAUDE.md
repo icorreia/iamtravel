@@ -25,7 +25,7 @@ pip install -U langgraph
 ```
 
 Copy `.env.example` to `.env` and fill in keys:
-- `GOOGLE_API_KEY` — Gemini models (https://aistudio.google.com/api-keys)
+- `GEMINI_API_KEY` — Gemini models (https://aistudio.google.com/api-keys). `langchain-google-genai` reads `GOOGLE_API_KEY` first and falls back to `GEMINI_API_KEY`; this project standardizes on `GEMINI_API_KEY`, so don't reintroduce `GOOGLE_API_KEY`.
 - `OPENWEATHERMAP_API_KEY` — weather lookups (https://home.openweathermap.org/api_keys)
 - `SERPER_DEV_API_KEY` — Serper.dev search (currency + flights)
 - `SERP_API_KEY` — SerpApi (flights fallback)
@@ -56,4 +56,6 @@ This is a hierarchical LangChain agent setup (`create_agent` from `langchain.age
 
 When adding a new capability, the pattern is: write a leaf `@tool` function in `tools/`, then either add it to an existing sub-agent's tool list or create a new sub-agent (agent + `@tool` wrapper) in `agents/` and register it on the supervisor in `agents/supervisor.py`.
 
-Note: `tools/flights/serpapi_search.py` currently ignores its `current_country_code`/`current_city`/`destination` arguments and always queries a hardcoded `LIS`→`HKG` route with fixed dates — keep this in mind if debugging flight results that don't match the requested route.
+Airport codes: `flight_information_tool` takes `departure_airport_code`/`arrival_airport_code` (3-letter IATA) alongside the city names, and both backends use them as `departure_id`/`arrival_id`. The conversion from city name to IATA code is done by the LLM — the supervisor prompt (`agents/supervisor.py`) extracts the codes and passes them along in the request, and the flight sub-agent prompt (`agents/flight_agent.py`) resolves them before calling the tool. There is no lookup table.
+
+Dates and currency: `flight_information_tool` also takes `outbound_date`, `currency` and an optional `inbound_date` (empty means one-way, which selects SerpApi's `type=2` instead of `type=1`). Dates must be `YYYY-MM-DD`; the tool validates the format and returns an instructive error string instead of raising, so the agent can re-ask the user. As with the airport codes, the natural-language-to-`YYYY-MM-DD` conversion is done by the supervisor prompt, which has today's date injected into it.
