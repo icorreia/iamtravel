@@ -52,6 +52,39 @@ class TestGetCurrencyData:
         assert "1 EUR = 8.85 HKD as of today." in summary
 
     @responses.activate
+    @pytest.mark.parametrize(
+        ("payload", "case"),
+        [
+            ({}, "no organic key at all"),
+            ({"organic": []}, "empty result list"),
+            ({"organic": [{"title": "No snippet here"}]}, "results with no snippets"),
+            ({"message": "Unauthorized"}, "API error body"),
+        ],
+    )
+    def test_unusable_results_name_the_pair_instead_of_returning_empty(self, payload, case):
+        """An empty scrape reads to the agent like "there is no such rate".
+
+        Every one of these cases — rejected key, rate limit, genuinely nothing
+        found — collapses to "" without this. Mirrors serpapi_search's
+        "No flights found for ..." message.
+        """
+        responses.post(SERPER_URL, json=payload)
+
+        summary = currency.get_currency_data("EUR", "HKD")
+
+        assert summary == "No exchange rate found for EUR to HKD.", case
+
+    @responses.activate
+    def test_a_usable_result_is_returned_unchanged(self):
+        """The guard must not fire when there is something to report."""
+        responses.post(SERPER_URL, json=SAMPLE_RESPONSE)
+
+        summary = currency.get_currency_data("EUR", "HKD")
+
+        assert "No exchange rate found" not in summary
+        assert "1 EUR = 8.85 HKD as of today." in summary
+
+    @responses.activate
     def test_authenticates_with_the_shared_serper_dev_key(self, isolated_env):
         """Currency and flight search hit the same Serper.dev endpoint, so they
         must read the same variable — the one `.env.example` defines."""
@@ -120,6 +153,19 @@ class TestCurrencyTool:
         # `responses.CallList` has no __eq__ against a plain list, so `== []`
         # would be False even when empty. Check emptiness directly.
         assert not responses.calls
+
+    @responses.activate
+    def test_unusable_results_reach_the_agent_as_a_message(self):
+        """The two failure modes are distinct, and both must be legible.
+
+        Missing key -> "No exchange rate information available."
+        Search found nothing -> "No exchange rate found for EUR to HKD."
+        """
+        responses.post(SERPER_URL, json={"organic": []})
+
+        result = currency.currency_information_tool.invoke({"currency": "EUR", "destination_currency": "HKD"})
+
+        assert result == "No exchange rate found for EUR to HKD."
 
     @responses.activate
     def test_empty_key_is_treated_as_missing(self, isolated_env):

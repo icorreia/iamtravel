@@ -24,6 +24,12 @@ def get_currency_data(currency: str, destination_currency: str) -> str:
     response = requests.request("POST", url, headers=headers, data=payload)
     summary = extract_currency_info(response.json())
 
+    # A rejected key, a rate-limited call and a genuinely empty result set all
+    # scrape to "". Mirrors serpapi_search.get_flight_data: name what was looked
+    # up, so the agent reports a failed lookup rather than an absent rate.
+    if not summary:
+        return f"No exchange rate found for {currency} to {destination_currency}."
+
     return summary
 
 
