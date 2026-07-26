@@ -72,6 +72,8 @@ iAMTravel uses a **hierarchical supervisor + sub-agent-as-tool** pattern, built 
 `langchain.agents`. There are three layers: a supervisor that owns the conversation, sub-agents wrapped as tools, 
 and leaf tools that call external APIs.
 
+Module paths in the diagram below are relative to the `iamengine/` package; `main.py` sits at the repo root.
+
 ```
                         ┌──────────────────────┐
    user ───────────────▶│      main.py         │  REPL, thread_id per run
@@ -90,13 +92,13 @@ and leaf tools that call external APIs.
   └─────┬────────┬─────┘                        └─────┬─────────┬────┘
         │        │                                    │         │
   ┌─────▼────┐ ┌─▼──────────┐                  ┌──────▼───┐ ┌───▼──────┐
-  │ currency │ │  flights   │                  │ weather  │ │  time    │
+  │ currency │ │   search   │                  │ weather  │ │  time    │
   └────┬─────┘ └─────┬──────┘                  └────┬─────┘ └──────────┘
        │             │                              │        (stub)
    Serper.dev    Serper.dev / SerpApi        OpenWeatherMap
 ```
 
-### 1. Supervisor — `agents/supervisor.py`
+### 1. Supervisor — `iamengine/agents/supervisor.py`
 
 The top-level agent (`gemini-3.5-flash`) owns the conversation. Its system prompt tells it to:
 
@@ -111,7 +113,7 @@ The top-level agent (`gemini-3.5-flash`) owns the conversation. Its system promp
 The supervisor is the **only** place conversation state lives. It holds an `InMemorySaver` checkpointer keyed by the 
 `thread_id` that `main.py` generates per process run.
 
-### 2. Sub-agents exposed as tools — `agents/`
+### 2. Sub-agents exposed as tools — `iamengine/agents/`
 
 `get_best_flights` and `get_best_season` are themselves full `create_agent` instances (`gemini-3.1-flash-lite`), each 
 wrapped with `@tool` so the supervisor can call them like any other tool. Each has its own system prompt and its own 
@@ -122,7 +124,7 @@ between calls.
 guide](https://docs.langchain.com/oss/python/langchain/multi-agent/subagents) assigns the `create_agent(...)` result 
 to a module-level variable, but that makes construction a side effect of import: `create_agent` resolves the model 
 string immediately and `ChatGoogleGenerativeAI` validates the API key in its constructor, so `import 
-agents.flight_agent` raises without `GEMINI_API_KEY` set. This project instead wraps each one in a factory:
+iamengine.agents.flight_agent` raises without `GEMINI_API_KEY` set. This project instead wraps each one in a factory:
 
 ```python
 @lru_cache(maxsize=1)
@@ -145,18 +147,18 @@ are asserted in `tests/test_agents.py::TestLazyConstruction`.
 | `get_best_flights` | Cheapest / fastest / alliance-specific flights; always reports price, stops, and total flight time | `currency_information_tool`, `flight_information_tool` |
 | `get_best_season` | Best time of year to visit, weather at the destination, high/low seasons | `get_weather`, `get_time` |
 
-### 3. Leaf tools — `tools/`
+### 3. Leaf tools — `iamengine/tools/`
 
 Plain `@tool`-decorated functions that hit external APIs:
 
 | Tool | File | Backend |
 | --- | --- | --- |
-| `currency_information_tool` | `tools/currency.py` | Serper.dev Google search, scraping snippets from organic results |
-| `flight_information_tool` | `tools/flightsearch/search.py` | Dispatches to a backend (see below) |
-| `get_weather` | `tools/weather.py` | OpenWeatherMap current weather |
-| `get_time` | `tools/time.py` | Stub — always returns "It's 9am" |
+| `currency_information_tool` | `iamengine/tools/currency.py` | Serper.dev Google search, scraping snippets from organic results |
+| `flight_information_tool` | `iamengine/tools/flightsearch/search.py` | Dispatches to a backend (see below) |
+| `get_weather` | `iamengine/tools/weather.py` | OpenWeatherMap current weather |
+| `get_time` | `iamengine/tools/time.py` | Stub — always returns "It's 9am" |
 
-**Flight backend selection** (`tools/flightsearch/search.py`) is by key precedence:
+**Flight backend selection** (`iamengine/tools/flightsearch/search.py`) is by key precedence:
 
 1. `SERP_API_KEY` set → `serpapi_search.py` (SerpApi `google_flights` engine)
 2. else `SERPER_DEV_API_KEY` set → `serperdev_search.py` (Serper.dev search)
@@ -166,10 +168,10 @@ Plain `@tool`-decorated functions that hit external APIs:
 
 To add a new capability:
 
-1. Write a leaf `@tool` function in `tools/`.
+1. Write a leaf `@tool` function in `iamengine/tools/`.
 2. Either add it to an existing sub-agent's `tools=[...]` list, **or** create a new sub-agent (a `create_agent` 
-3. instance plus a `@tool` wrapper) in `agents/`.
-3. If you created a new sub-agent, register it on the supervisor's `tools=[...]` in `agents/supervisor.py` and mention 
+3. instance plus a `@tool` wrapper) in `iamengine/agents/`.
+3. If you created a new sub-agent, register it on the supervisor's `tools=[...]` in `iamengine/agents/supervisor.py` and mention 
 4. the routing rule in the supervisor's system prompt.
 5. Add tests under `tests/` — see below.
 
@@ -191,7 +193,7 @@ pytest tests/test_flights_tool.py -v     # a single module
 No test reaches a real API. `tests/conftest.py` replaces every API key with a dummy at import time and re-applies it
 per test, HTTP calls through `requests` are intercepted with [`responses`](https://github.com/getsentry/responses),
 and the SerpApi client is stubbed. That import-time substitution is also what makes the suite runnable at all:
-`agents/flight_agent.py` and `agents/season_agent.py` construct their model on import, which fails without a key.
+`iamengine/agents/flight_agent.py` and `iamengine/agents/season_agent.py` construct their model on import, which fails without a key.
 
 The suite deliberately does **not** call an LLM. What it covers is the code this repo owns — argument normalization,
 date validation, backend selection, response parsing, the REPL loop, and the agent wiring (which tools are registered,
@@ -222,7 +224,7 @@ Configuration lives in `pyproject.toml`. `E501` (line length) is off because the
      to 3-letter IATA codes from the model's own knowledge, so an ambiguous city (multiple airports) or an obscure one 
      can yield the wrong code. The prompts tell the agents to ask rather than guess, but that is a prompt-level 
      guarantee only.
-- **`tools/time.py` is a placeholder** — it always answers "It's 9am", regardless of the city.
+- **`iamengine/tools/time.py` is a placeholder** — it always answers "It's 9am", regardless of the city.
 - **`serperdev_search.py` prints the raw API response** to stdout, which is noisy during a REPL session.
 - Conversation memory is in-process only; restarting `main.py` starts a fresh thread.
 - There is no automated test suite or lint configuration in this repo.

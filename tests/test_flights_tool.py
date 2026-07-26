@@ -1,4 +1,4 @@
-"""Tests for the `flight_information_tool` dispatcher (`tools/flightsearch/search.py`).
+"""Tests for the `flight_information_tool` dispatcher (`iamengine/tools/flightsearch/search.py`).
 
 This tool is the one piece of real branching logic in the project: it normalizes
 its arguments, validates the dates, and picks a backend based on which API key
@@ -8,7 +8,7 @@ test modules.
 
 import pytest
 
-from tools.flightsearch import search
+from iamengine.tools.flightsearch import search
 
 BASE_ARGS = {
     "current_country_code": "pt",

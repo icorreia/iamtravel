@@ -44,8 +44,10 @@ markers = [
 ]
 
 [tool.coverage.run]
-# The repo root, so top-level main.py is measured alongside the packages.
-source = ["."]
+# The iamengine package plus top-level main.py, which lives outside it because
+# it must call load_dotenv() before importing anything from the package.
+# These are module names, not paths: "main.py" here would silently measure nothing.
+source = ["iamengine", "main"]
 branch = true
 omit = ["tests/*", ".venv/*", "*/site-packages/*"]
 

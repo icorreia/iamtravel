@@ -1,4 +1,4 @@
-"""Tests for the agent layer (`agents/`).
+"""Tests for the agent layer (`iamengine/agents/`).
 
 No LLM is ever called here. What is worth testing at this level is the wiring
 the code owns — which tools are registered, what the prompts commit to, and how
@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from langchain_core.messages import AIMessage
 
-from agents import flight_agent, season_agent, supervisor
+from iamengine.agents import flight_agent, season_agent, supervisor
 
 
 def message(text="", **kwargs):
@@ -170,7 +170,11 @@ class TestLazyConstruction:
         repo_root = Path(__file__).resolve().parent.parent
 
         result = subprocess.run(
-            [sys.executable, "-c", "import agents.flight_agent, agents.season_agent, agents.supervisor"],
+            [
+                sys.executable,
+                "-c",
+                "import iamengine.agents.flight_agent, iamengine.agents.season_agent, iamengine.agents.supervisor",
+            ],
             cwd=repo_root,
             env=env,
             capture_output=True,

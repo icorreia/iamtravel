@@ -1,11 +1,11 @@
-"""Tests for the Serper.dev flight backend (`tools/flightsearch/serperdev_search.py`)."""
+"""Tests for the Serper.dev flight backend (`iamengine/tools/flightsearch/serperdev_search.py`)."""
 
 import json
 
 import pytest
 import responses
 
-from tools.flightsearch import serperdev_search
+from iamengine.tools.flightsearch import serperdev_search
 
 SERPER_URL = "https://google.serper.dev/search"
 
