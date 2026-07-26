@@ -6,30 +6,31 @@ Ask it something like *"Today is July 01, 2026. What is the best flight between 
 
 ## Installation
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-
-pip install langchain
-pip install python-dotenv
-pip install langchain-google-genai
-pip install langchain-google-community
-pip install pyowm
-pip install langchain-openai
-pip install serpapi
-pip install -U langgraph
-```
-
-Or, equivalently:
+The project uses [uv](https://docs.astral.sh/uv/). Install it once
+([instructions](https://docs.astral.sh/uv/getting-started/installation/)), then:
 
 ```bash
-pip install -r requirements.txt      # runtime
-pip install -r requirements-dev.txt  # tests, coverage, lint
+uv sync
 ```
 
-> `requirements.txt` lists only what the code actually imports. `pyowm`, `langchain-openai` and
-> `langchain-google-community` appear in the manual list above but are not imported anywhere, so they are omitted.
-> `pyproject.toml` holds tool configuration only (ruff, pytest, coverage) — the repo is not an installable package.
+That is the whole setup. `uv` reads `pyproject.toml`, fetches Python 3.14 if you do not have it
+(`.python-version` pins it), creates `.venv`, and installs the exact versions recorded in `uv.lock`.
+
+There is no environment to activate. Every command runs through `uv run`, which syncs the environment
+first, so it cannot go stale:
+
+```bash
+uv run python main.py   # the REPL
+uv run pytest           # the test suite
+uv run ruff check .     # the linter
+```
+
+If you prefer an activated shell, `source .venv/bin/activate` after `uv sync` still works as usual.
+
+> `pyproject.toml` is the single source of truth for dependencies — there are no `requirements*.txt` files.
+> `uv.lock` is committed, so every machine and CI resolve to identical versions; run `uv lock` after changing
+> a dependency. `[tool.uv] package = false` keeps the repo an application rather than an installable library:
+> `iamengine` is imported from the repo root, never installed.
 
 ## Configuration
 
@@ -54,7 +55,7 @@ the flight tool returns *"No flight information available."* rather than errorin
 ## Usage
 
 ```bash
-python main.py
+uv run python main.py
 ```
 
 This starts an interactive prompt. Ask about flights, best travel season/weather, or currency exchange. Special commands:
@@ -177,17 +178,16 @@ To add a new capability:
 
 ## Development
 
-```bash
-pip install -r requirements-dev.txt
-```
+`uv sync` installs the `dev` dependency group (pytest, coverage, ruff) alongside the runtime
+dependencies, so there is nothing extra to install.
 
 ### Tests
 
 ```bash
-pytest                                   # run the suite
-pytest --cov                             # with a coverage summary
-pytest --cov --cov-report=html           # browsable report in htmlcov/
-pytest tests/test_flights_tool.py -v     # a single module
+uv run pytest                                   # run the suite
+uv run pytest --cov                             # with a coverage summary
+uv run pytest --cov --cov-report=html           # browsable report in htmlcov/
+uv run pytest tests/test_flights_tool.py -v     # a single module
 ```
 
 No test reaches a real API. `tests/conftest.py` replaces every API key with a dummy at import time and re-applies it
@@ -204,11 +204,15 @@ Coverage is currently 100% of statements and branches; the pipeline gate (`fail_
 ### Linting
 
 ```bash
-ruff check .          # lint
-ruff check --fix .    # apply safe fixes
-ruff format .         # format
-ruff format --check . # verify formatting without writing
+uv run ruff check .          # lint
+uv run ruff check --fix .    # apply safe fixes
+uv run ruff format .         # format
+uv run ruff format --check . # verify formatting without writing
 ```
+
+Note that `ruff format` does **not** sort or regroup imports — that is `ruff check`'s `I001`, which is
+also what enforces the blank lines between import groups. The two commands catch different things, and
+the pipeline runs both.
 
 Configuration lives in `pyproject.toml`. `E501` (line length) is off because the agent system prompts are prose, and
 `main.py` is exempt from `E402` because it must call `load_dotenv()` before importing the agents.

@@ -8,29 +8,26 @@ iAMTravel is a LangChain/LangGraph multi-agent CLI assistant that answers travel
 
 ## Setup
 
-`pyproject.toml` exists but holds tool configuration only (ruff, pytest, coverage) — there is no `[project]` table and
-the repo is not an installable package. `requirements.txt` covers the runtime imports and `requirements-dev.txt` the
-test/lint tooling; the manual `pip install` list below is the older equivalent and includes three packages
-(`pyowm`, `langchain-openai`, `langchain-google-community`) that nothing imports.
+The project is managed with **uv**. `pyproject.toml` is the single source of truth for dependencies and tool
+configuration; there are no `requirements*.txt` files, and `uv.lock` is committed so every machine resolves
+identically.
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-
-pip install -r requirements.txt -r requirements-dev.txt
-
-# ...or the original manual list:
-pip install langchain
-pip install python-dotenv
-pip install langchain-google-genai
-pip install langchain-google-community
-pip install pyowm
-pip install langchain-openai
-pip install serpapi
-pip install -U langgraph
+uv sync                 # creates .venv, installs runtime + dev deps from uv.lock
+uv run python main.py   # the REPL
 ```
 
-Run everything from the venv. `serpapi` and the legacy `google-search-results` both install a top-level package named
+**Never activate the venv and never call bare `pytest`/`ruff`/`python`** — prefix with `uv run`, which re-syncs
+the environment before each command so it cannot drift from the lockfile. After changing a dependency in
+`pyproject.toml`, run `uv lock` and commit the result, or CI's `uv sync --locked` fails.
+
+`.python-version` pins Python 3.14, matching `requires-python` and ruff's `target-version`. `[tool.uv]
+package = false` keeps this an application rather than a library: `iamengine` is imported from the repo root,
+never installed, so no build backend ever runs. That is what the earlier "no `[project]` table" rule was
+really protecting — with `agents/` and `tools/` at the root, a backend would have claimed both generic names
+as distribution packages.
+
+`serpapi` and the legacy `google-search-results` both install a top-level package named
 `serpapi`, so if both land in the same site-packages one overwrites the other and `serpapi.Client` disappears —
 `iamengine/tools/flightsearch/serpapi_search.py` then fails at call time with `AttributeError`, not at import. The project wants
 `serpapi>=1.0`.
@@ -68,13 +65,18 @@ what has to be off.
 ## Tests and linting
 
 ```bash
-pytest                 # suite (tests/), ~90 tests, no network
-pytest --cov           # with coverage summary; gate is fail_under = 90
-ruff check .           # lint
-ruff format --check .  # formatting
+uv run pytest                 # suite (tests/), 113 tests, no network
+uv run pytest --cov           # with coverage summary; gate is fail_under = 90
+uv run ruff check .           # lint
+uv run ruff format --check .  # formatting
 ```
 
-Config for all three lives in `pyproject.toml`. `.gitlab-ci.yml` runs `lint` and `pytest` stages.
+Config for all three lives in `pyproject.toml`. `.gitlab-ci.yml` runs `lint` and `pytest` stages, both on the
+`ghcr.io/astral-sh/uv:python3.14-bookworm-slim` image with `uv sync --locked` as their `before_script`.
+
+`ruff format` does **not** sort or regroup imports — that is `ruff check`'s `I001`, which also enforces the
+blank lines between import groups. An editor that reformats imports on save can therefore produce a file
+`ruff format --check` accepts and `ruff check` rejects.
 
 Things to know before adding tests:
 
