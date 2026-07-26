@@ -41,7 +41,13 @@ def main():
 
     ###############################################################################################
     # Run user interaction
-    while (question := input(USER_PROMPT)) != EXIT_COMMAND:
+    while (question := input(USER_PROMPT).strip()) != EXIT_COMMAND:
+        # An empty line is a stray Enter, not a question. Sending it builds a
+        # HumanMessage with no content, which the Gemini client drops before the
+        # request; the model then answers nothing and there is no text to print.
+        if not question:
+            continue
+
         if question == "/default":
             question = DEFAULT_QUESTION
             print(f"You have selected the default request: {DEFAULT_QUESTION}")

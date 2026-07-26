@@ -12,13 +12,19 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
+from langchain_core.messages import AIMessage
 
 from agents import flight_agent, season_agent, supervisor
 
 
-class FakeMessage:
-    def __init__(self, text):
-        self.content_blocks = [{"type": "text", "text": text}]
+def message(text="", **kwargs):
+    """A real `AIMessage`, not a stand-in.
+
+    How a reply unwraps is exactly what `invoke_supervisor` is being tested on, so
+    the message has to carry langchain's own `.text`/`.content_blocks` behaviour —
+    a hand-rolled double would happily model shapes the real class never produces.
+    """
+    return AIMessage(content=text, **kwargs)
 
 
 class FakeAgent:
@@ -30,7 +36,7 @@ class FakeAgent:
 
     def invoke(self, input=None, config=None):  # shadows builtin `input`, matching the real agent signature
         self.calls.append({"input": input, "config": config})
-        return {"messages": [FakeMessage(self.reply)]}
+        return {"messages": [message(self.reply)]}
 
 
 def registered_tool_names(compiled_agent):
@@ -114,9 +120,41 @@ class TestInvokeSupervisor:
     def test_reads_the_last_message_not_the_first(self):
         class MultiMessageAgent:
             def invoke(self, input=None, config=None):  # shadows builtin `input`, matching the real agent signature
-                return {"messages": [FakeMessage("first"), FakeMessage("last")]}
+                return {"messages": [message("first"), message("last")]}
 
         assert supervisor.invoke_supervisor(MultiMessageAgent(), {}, "hi") == "last"
+
+
+class TestRepliesWithoutText:
+    """A reply need not contain prose, and unwrapping one must not raise.
+
+    Submitting an empty line produced a HumanMessage the Gemini client discards,
+    which came back as a message with zero content blocks — indexing the first one
+    crashed the whole REPL.
+    """
+
+    @staticmethod
+    def _agent(reply_message):
+        class Agent:
+            def invoke(self, input=None, config=None):  # shadows builtin `input`, matching the real agent signature
+                return {"messages": [reply_message]}
+
+        return Agent()
+
+    def test_empty_reply_returns_the_fallback_instead_of_raising(self):
+        result = supervisor.invoke_supervisor(self._agent(message("")), {}, "")
+
+        assert result == supervisor.NO_REPLY_MESSAGE
+
+    def test_a_reply_that_is_only_a_tool_call_returns_the_fallback(self):
+        only_tool_call = message("", tool_calls=[{"name": "get_best_flights", "args": {}, "id": "1"}])
+
+        assert supervisor.invoke_supervisor(self._agent(only_tool_call), {}, "hi") == supervisor.NO_REPLY_MESSAGE
+
+    def test_text_is_still_returned_when_it_is_not_the_only_block(self):
+        mixed = message("Cheapest is 620 EUR.", tool_calls=[{"name": "get_best_flights", "args": {}, "id": "1"}])
+
+        assert supervisor.invoke_supervisor(self._agent(mixed), {}, "hi") == "Cheapest is 620 EUR."
 
 
 class TestLazyConstruction:
