@@ -1,11 +1,11 @@
-"""Tests for the two season-agent leaf tools (`tools/weather.py`, `tools/time.py`)."""
+"""Tests for the two season-agent leaf tools (`tools/weather.py`, `iamengine/tools/time.py`)."""
 
 import pytest
 import responses
 from requests.exceptions import HTTPError
 
-from tools.time import get_time
-from tools.weather import get_weather
+from iamengine.tools.time import get_time
+from iamengine.tools.weather import get_weather
 
 OWM_URL = "https://api.openweathermap.org/data/2.5/weather"
 
@@ -46,7 +46,7 @@ class TestGetWeather:
 
 class TestGetTime:
     def test_is_still_a_hardcoded_stub(self):
-        """`tools/time.py` is a placeholder. This test documents that, and will
+        """`iamengine/tools/time.py` is a placeholder. This test documents that, and will
         fail the moment someone wires up a real implementation."""
         assert get_time.invoke({"city": "Lisbon"}) == "It's 9am in Lisbon!"
         assert get_time.invoke({"city": "Tokyo"}) == "It's 9am in Tokyo!"

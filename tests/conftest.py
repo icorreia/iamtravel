@@ -15,7 +15,7 @@ No test should ever reach a real API with real credentials, even if a request
 slips past its mock.
 
 Note that (1) is *not* load-bearing for imports: the sub-agents build their
-model lazily via `get_agent()`, so `import agents.supervisor` succeeds with no
+model lazily via `get_agent()`, so `import iamengine.agents.supervisor` succeeds with no
 key at all. `test_agents.py` asserts that directly.
 """
 

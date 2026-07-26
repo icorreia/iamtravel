@@ -1,4 +1,4 @@
-"""Tests for the `flight_information_tool` dispatcher (`tools/flights/flights.py`).
+"""Tests for the `flight_information_tool` dispatcher (`iamengine/tools/flightsearch/search.py`).
 
 This tool is the one piece of real branching logic in the project: it normalizes
 its arguments, validates the dates, and picks a backend based on which API key
@@ -8,7 +8,7 @@ test modules.
 
 import pytest
 
-from tools.flights import flights
+from iamengine.tools.flightsearch import search
 
 BASE_ARGS = {
     "current_country_code": "pt",
@@ -22,7 +22,7 @@ BASE_ARGS = {
 
 
 def call_tool(**overrides):
-    return flights.flight_information_tool.invoke({**BASE_ARGS, **overrides})
+    return search.flight_information_tool.invoke({**BASE_ARGS, **overrides})
 
 
 @pytest.fixture
@@ -37,15 +37,15 @@ def captured_backends(monkeypatch):
 
         return stub
 
-    monkeypatch.setattr(flights.serperdev_search, "get_flight_data", make_stub("serperdev"))
-    monkeypatch.setattr(flights.serpapi_search, "get_flight_data", make_stub("serpapi"))
+    monkeypatch.setattr(search.serperdev_search, "get_flight_data", make_stub("serperdev"))
+    monkeypatch.setattr(search.serpapi_search, "get_flight_data", make_stub("serpapi"))
     return calls
 
 
 class TestDateValidation:
     @pytest.mark.parametrize("value", ["2026-08-14", "2026-01-01", "2026-12-31"])
     def test_accepts_iso_dates(self, value):
-        assert flights._valid_date(value) is True
+        assert search._valid_date(value) is True
 
     @pytest.mark.parametrize(
         "value",
@@ -60,7 +60,7 @@ class TestDateValidation:
         ],
     )
     def test_rejects_everything_else(self, value):
-        assert flights._valid_date(value) is False
+        assert search._valid_date(value) is False
 
 
 class TestArgumentNormalization:
@@ -185,5 +185,5 @@ class TestToolSchema:
 
 def flight_information_tool_schema():
     """Map each argument name to whether it is required."""
-    fields = flights.flight_information_tool.args_schema.model_fields
+    fields = search.flight_information_tool.args_schema.model_fields
     return {name: field.is_required() for name, field in fields.items()}

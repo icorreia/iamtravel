@@ -3,8 +3,8 @@ from datetime import datetime
 from langchain.agents import create_agent
 from langgraph.checkpoint.memory import InMemorySaver
 
-from agents.flight_agent import get_best_flights
-from agents.season_agent import get_best_season
+from iamengine.agents.flight_agent import get_best_flights
+from iamengine.agents.season_agent import get_best_season
 
 memory = InMemorySaver()
 
