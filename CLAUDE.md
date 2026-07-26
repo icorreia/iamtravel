@@ -32,7 +32,7 @@ pip install -U langgraph
 
 Run everything from the venv. `serpapi` and the legacy `google-search-results` both install a top-level package named
 `serpapi`, so if both land in the same site-packages one overwrites the other and `serpapi.Client` disappears —
-`tools/flights/serpapi_search.py` then fails at call time with `AttributeError`, not at import. The project wants
+`tools/flightsearch/serpapi_search.py` then fails at call time with `AttributeError`, not at import. The project wants
 `serpapi>=1.0`.
 
 Copy `.env.example` to `.env` and fill in keys:
@@ -102,7 +102,7 @@ This is a hierarchical LangChain agent setup (`create_agent` from `langchain.age
    - `tools/currency.py` — exchange rate via a Serper.dev Google search, scraping snippets from organic results. Never returns an empty string: "No exchange rate information available." when `SERPER_DEV_API_KEY` is unset (mirroring `flight_information_tool`), and "No exchange rate found for X to Y." when the search yields no usable snippets — a rejected key, a rate limit and a genuinely empty result set all scrape to "" otherwise, which an agent reads as a successful lookup that found nothing.
    - `tools/weather.py` — current weather via OpenWeatherMap.
    - `tools/time.py` — placeholder stub that always returns "It's 9am" (not a real implementation).
-   - `tools/flights/flights.py` — dispatches to one of two flight-search backends depending on which API key is set: `SERP_API_KEY` (`serpapi_search.py`, SerpApi's `google_flights` engine) takes priority over `SERPER_DEV_API_KEY` (`serperdev_search.py`, Serper.dev). If neither key is set, it returns a "no flight information available" string instead of erroring. **The order is deliberate**: `SERPER_DEV_API_KEY` is also what `currency_information_tool` needs, so checking it first would mean that enabling currency lookups silently moved flight search onto the Serper.dev backend.
+   - `tools/flightsearch/search.py` — dispatches to one of two flight-search backends depending on which API key is set: `SERP_API_KEY` (`serpapi_search.py`, SerpApi's `google_flights` engine) takes priority over `SERPER_DEV_API_KEY` (`serperdev_search.py`, Serper.dev). If neither key is set, it returns a "no flight information available" string instead of erroring. **The order is deliberate**: `SERPER_DEV_API_KEY` is also what `currency_information_tool` needs, so checking it first would mean that enabling currency lookups silently moved flight search onto the Serper.dev backend.
 
 When adding a new capability, the pattern is: write a leaf `@tool` function in `tools/`, then either add it to an existing sub-agent's tool list or create a new sub-agent (agent + `@tool` wrapper) in `agents/` and register it on the supervisor in `agents/supervisor.py`.
 

@@ -4,7 +4,7 @@ from langchain.agents import create_agent
 from langchain_core.tools import tool
 
 from tools.currency import currency_information_tool
-from tools.flights.flights import flight_information_tool
+from tools.flightsearch.search import flight_information_tool
 
 
 @lru_cache(maxsize=1)

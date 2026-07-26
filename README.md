@@ -152,11 +152,11 @@ Plain `@tool`-decorated functions that hit external APIs:
 | Tool | File | Backend |
 | --- | --- | --- |
 | `currency_information_tool` | `tools/currency.py` | Serper.dev Google search, scraping snippets from organic results |
-| `flight_information_tool` | `tools/flights/flights.py` | Dispatches to a backend (see below) |
+| `flight_information_tool` | `tools/flightsearch/search.py` | Dispatches to a backend (see below) |
 | `get_weather` | `tools/weather.py` | OpenWeatherMap current weather |
 | `get_time` | `tools/time.py` | Stub — always returns "It's 9am" |
 
-**Flight backend selection** (`tools/flights/flights.py`) is by key precedence:
+**Flight backend selection** (`tools/flightsearch/search.py`) is by key precedence:
 
 1. `SERP_API_KEY` set → `serpapi_search.py` (SerpApi `google_flights` engine)
 2. else `SERPER_DEV_API_KEY` set → `serperdev_search.py` (Serper.dev search)
