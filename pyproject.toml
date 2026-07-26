@@ -1,10 +1,42 @@
-# Tool configuration only. Dependencies are still installed manually
-# (see README.md / CLAUDE.md); this file deliberately has no [project] table
-# so the repo is not treated as an installable package.
+# Dependencies and tool configuration. This is the single source of truth for
+# both — there are no requirements*.txt files; `uv` reads what follows.
+
+[project]
+name = "iamtravel"
+version = "0.1.0"
+description = "A LangChain/LangGraph multi-agent CLI assistant for travel questions."
+requires-python = ">=3.14"
+dependencies = [
+    "langchain",
+    "langgraph",
+    "langchain-google-genai", # resolves the "google_genai:..." model strings
+    "langsmith",              # tracing; already a langchain dep, named here because we opt into it
+    "python-dotenv",
+    "requests",
+    # NOT interchangeable with `google-search-results`, the legacy SerpApi SDK:
+    # both distributions install a top-level package named `serpapi`, so having
+    # both clobbers one on disk. This one provides `serpapi.Client`.
+    "serpapi>=1.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "responses>=0.25",
+    "ruff>=0.6",
+]
+
+[tool.uv]
+# The repo is an application, not a library. `iamengine` is imported from the
+# repo root by main.py and the tests; nothing installs it. Keeping this false
+# means uv never invokes a build backend for the project itself, which is what
+# the old "no [project] table" comment was really protecting against.
+package = false
 
 [tool.ruff]
 line-length = 120
-target-version = "py312"
+target-version = "py314"
 extend-exclude = [".venv", ".idea"]
 
 [tool.ruff.lint]

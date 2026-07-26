@@ -19,7 +19,7 @@ SAMPLE_FLIGHT = {"price": 620, "total_duration": 900, "flights": [{"airline": "T
 class FakeClient:
     """Records the params it was constructed and searched with."""
 
-    instances: ClassVar[list["FakeClient"]] = []
+    instances: ClassVar[list[FakeClient]] = []
 
     def __init__(self, api_key=None):
         self.api_key = api_key
