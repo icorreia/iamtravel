@@ -28,13 +28,13 @@ def get_flight_data(
     arrival_airport_code: str,
     outbound_date: str,
     currency: str,
-    inbound_date: str = "",
+    return_date: str = "",
 ) -> dict:
     url = "https://google.serper.dev/search"
 
     trip = f"departing {outbound_date}"
-    if inbound_date:
-        trip += f" returning {inbound_date}"
+    if return_date:
+        trip += f" returning {return_date}"
 
     payload = json.dumps(
         {
@@ -47,7 +47,7 @@ def get_flight_data(
             "departure_id": departure_airport_code,
             "arrival_id": arrival_airport_code,
             "outbound_date": outbound_date,
-            "inbound_date": inbound_date,
+            "return_date": return_date,
             "currency": currency,
         }
     )

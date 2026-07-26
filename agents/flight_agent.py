@@ -34,7 +34,7 @@ def get_agent():
 
             Also pass to flight_information_tool:
                 - outbound_date: the departure date, always formatted as YYYY-MM-DD.
-                - inbound_date: the return date, formatted as YYYY-MM-DD. Leave it empty for a one-way trip.
+                - return_date: the return date, formatted as YYYY-MM-DD. Leave it empty for a one-way trip.
                 - currency: the 3-letter code of the currency the user asked prices in (e.g. EUR, USD, GBP).
             Never invent dates or a currency: use the ones given in the request. If the departure date
             or the currency is missing, ask for it instead of guessing.

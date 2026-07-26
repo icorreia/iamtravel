@@ -80,7 +80,7 @@ class TestGetFlightData:
         assert body["departure_id"] == "LIS"
         assert body["arrival_id"] == "HKG"
         assert body["outbound_date"] == "2026-08-14"
-        assert body["inbound_date"] == "2026-08-28"
+        assert body["return_date"] == "2026-08-28"
         assert body["currency"] == "EUR"
         assert body["gl"] == "pt"
         assert body["location"] == "pt"
@@ -106,7 +106,7 @@ class TestGetFlightData:
         body = json.loads(responses.calls[0].request.body)
         assert "departing 2026-08-14" in body["q"]
         assert "returning" not in body["q"]
-        assert body["inbound_date"] == ""
+        assert body["return_date"] == ""
 
     @responses.activate
     def test_query_names_both_cities_airports_and_currency(self):

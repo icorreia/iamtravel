@@ -30,6 +30,11 @@ pip install serpapi
 pip install -U langgraph
 ```
 
+Run everything from the venv. `serpapi` and the legacy `google-search-results` both install a top-level package named
+`serpapi`, so if both land in the same site-packages one overwrites the other and `serpapi.Client` disappears —
+`tools/flights/serpapi_search.py` then fails at call time with `AttributeError`, not at import. The project wants
+`serpapi>=1.0`.
+
 Copy `.env.example` to `.env` and fill in keys:
 - `GEMINI_API_KEY` — Gemini models (https://aistudio.google.com/api-keys). `langchain-google-genai` reads `GOOGLE_API_KEY` first and falls back to `GEMINI_API_KEY`; this project standardizes on `GEMINI_API_KEY`, so don't reintroduce `GOOGLE_API_KEY`.
 - `OPENWEATHERMAP_API_KEY` — weather lookups (https://home.openweathermap.org/api_keys)
@@ -103,4 +108,9 @@ When adding a new capability, the pattern is: write a leaf `@tool` function in `
 
 Airport codes: `flight_information_tool` takes `departure_airport_code`/`arrival_airport_code` (3-letter IATA) alongside the city names, and both backends use them as `departure_id`/`arrival_id`. The conversion from city name to IATA code is done by the LLM — the supervisor prompt (`agents/supervisor.py`) extracts the codes and passes them along in the request, and the flight sub-agent prompt (`agents/flight_agent.py`) resolves them before calling the tool. There is no lookup table.
 
-Dates and currency: `flight_information_tool` also takes `outbound_date`, `currency` and an optional `inbound_date` (empty means one-way, which selects SerpApi's `type=2` instead of `type=1`). Dates must be `YYYY-MM-DD`; the tool validates the format and returns an instructive error string instead of raising, so the agent can re-ask the user. As with the airport codes, the natural-language-to-`YYYY-MM-DD` conversion is done by the supervisor prompt, which has today's date injected into it.
+Dates and currency: `flight_information_tool` also takes `outbound_date`, `currency` and an optional `return_date`
+(empty means one-way, which selects SerpApi's `type=2` instead of `type=1`). **The name `return_date` is deliberate:
+it matches the `google_flights` parameter exactly, from the tool signature through to the wire.** It was once called
+`inbound_date` internally, which is not a parameter the engine knows — it was accepted as an unknown key, left
+`type=1` without its required return date, and SerpApi answered 400. Don't reintroduce a separate internal name.
+Dates must be `YYYY-MM-DD`; the tool validates the format and returns an instructive error string instead of raising, so the agent can re-ask the user. As with the airport codes, the natural-language-to-`YYYY-MM-DD` conversion is done by the supervisor prompt, which has today's date injected into it.
