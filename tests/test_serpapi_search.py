@@ -8,6 +8,8 @@ import json
 from typing import ClassVar
 
 import pytest
+import requests
+import serpapi
 
 from tools.flights import serpapi_search
 
@@ -23,11 +25,26 @@ class FakeClient:
         self.api_key = api_key
         self.params = None
         self.result = {}
+        self.raises = None
         FakeClient.instances.append(self)
 
     def search(self, params):
         self.params = params
+        if self.raises:
+            raise self.raises
         return self.result
+
+
+def serpapi_http_error(status_code: int, body) -> serpapi.HTTPError:
+    """Build the real exception the SDK raises, from a real response body.
+
+    Constructed rather than faked so that the parsing this project relies on
+    (`.error` / `.status_code`) is the SDK's own, not a stand-in for it.
+    """
+    response = requests.Response()
+    response.status_code = status_code
+    response._content = json.dumps(body).encode() if body is not None else b"<html>nope</html>"
+    return serpapi.HTTPError(requests.exceptions.HTTPError(f"{status_code} Client Error", response=response))
 
 
 @pytest.fixture
@@ -37,14 +54,16 @@ def fake_client(monkeypatch):
     def factory(api_key=None):
         client = FakeClient(api_key=api_key)
         client.result = factory.result
+        client.raises = factory.raises
         return client
 
     factory.result = {"best_flights": [SAMPLE_FLIGHT]}
+    factory.raises = None
     monkeypatch.setattr(serpapi_search.serpapi, "Client", factory)
     return factory
 
 
-def search(inbound_date="", **kwargs):
+def search(return_date="", **kwargs):
     return serpapi_search.get_flight_data(
         kwargs.get("country", "pt"),
         "Lisbon, Portugal",
@@ -53,7 +72,7 @@ def search(inbound_date="", **kwargs):
         "HKG",
         "2026-08-14",
         "EUR",
-        inbound_date,
+        return_date,
     )
 
 
@@ -73,19 +92,29 @@ class TestRequestParameters:
         assert params["currency"] == "EUR"
         assert params["outbound_date"] == "2026-08-14"
 
-    def test_one_way_uses_type_2_and_sends_no_inbound_date(self, fake_client):
-        search(inbound_date="")
+    def test_one_way_uses_type_2_and_sends_no_return_date(self, fake_client):
+        search(return_date="")
 
         params = FakeClient.instances[0].params
         assert params["type"] == "2"
-        assert "inbound_date" not in params
+        assert "return_date" not in params
 
-    def test_round_trip_uses_type_1_and_sends_the_inbound_date(self, fake_client):
-        search(inbound_date="2026-08-28")
+    def test_round_trip_uses_type_1_and_sends_the_return_date(self, fake_client):
+        search(return_date="2026-08-28")
 
         params = FakeClient.instances[0].params
         assert params["type"] == "1"
-        assert params["inbound_date"] == "2026-08-28"
+        assert params["return_date"] == "2026-08-28"
+
+    def test_the_date_is_not_sent_under_the_old_inbound_name(self, fake_client):
+        """`inbound_date` was the old internal name and is not a google_flights param.
+
+        Sending it under that name left type=1 without its required date, which the
+        engine answers with a 400 rather than an empty result.
+        """
+        search(return_date="2026-08-28")
+
+        assert "inbound_date" not in FakeClient.instances[0].params
 
 
 class TestResultHandling:
@@ -115,3 +144,23 @@ class TestResultHandling:
         result = search()
 
         assert result == "No flights found for LIS to HKG on 2026-08-14."
+
+
+class TestHTTPFailures:
+    """A rejected request must reach the agent as text, not as a traceback."""
+
+    def test_rejection_returns_serpapis_explanation(self, fake_client):
+        message = "Missing query `return_date` parameter."
+        fake_client.raises = serpapi_http_error(400, {"error": message})
+
+        result = search(return_date="2026-08-28")
+
+        assert message in result
+        assert "LIS" in result and "HKG" in result
+
+    def test_unparseable_body_falls_back_to_the_status_code(self, fake_client):
+        fake_client.raises = serpapi_http_error(502, None)
+
+        result = search()
+
+        assert "HTTP 502" in result

@@ -23,7 +23,7 @@ def flight_information_tool(
     arrival_airport_code: str,
     outbound_date: str,
     currency: str,
-    inbound_date: str = "",
+    return_date: str = "",
 ) -> str:
     """Fetch the flight information for a given route from the search results.
        This tool should be called EXACTLY ONCE per user request.
@@ -40,23 +40,23 @@ def flight_information_tool(
         arrival_airport_code: The 3-letter IATA airport code of destination eg "CDG" for Paris
         outbound_date: The departure date in YYYY-MM-DD format eg "2026-08-14"
         currency: The 3-letter currency code the prices should be returned in eg "EUR"
-        inbound_date: The return date in YYYY-MM-DD format. Leave empty for a one-way trip.
+        return_date: The return date in YYYY-MM-DD format. Leave empty for a one-way trip.
     """
 
     departure_airport_code = departure_airport_code.strip().upper()
     arrival_airport_code = arrival_airport_code.strip().upper()
     currency = currency.strip().upper()
     outbound_date = outbound_date.strip()
-    inbound_date = inbound_date.strip()
+    return_date = return_date.strip()
 
     if not _valid_date(outbound_date):
         return (
             f"Invalid outbound_date '{outbound_date}'. Ask the user for the departure date and pass it as YYYY-MM-DD."
         )
-    if inbound_date and not _valid_date(inbound_date):
-        return f"Invalid inbound_date '{inbound_date}'. Pass the return date as YYYY-MM-DD, or leave it empty for a one-way trip."
-    if inbound_date and inbound_date < outbound_date:
-        return f"The return date {inbound_date} is before the departure date {outbound_date}. Ask the user to clarify the dates."
+    if return_date and not _valid_date(return_date):
+        return f"Invalid return_date '{return_date}'. Pass the return date as YYYY-MM-DD, or leave it empty for a one-way trip."
+    if return_date and return_date < outbound_date:
+        return f"The return date {return_date} is before the departure date {outbound_date}. Ask the user to clarify the dates."
 
     # *Order matters*: Currently, SERPER_DEV_API_KEY is required for the currency conversation.
     # Therefore, we need to first check if the SERP_API_KEY is defined, otherwise,
@@ -70,7 +70,7 @@ def flight_information_tool(
             arrival_airport_code,
             outbound_date,
             currency,
-            inbound_date,
+            return_date,
         )
     elif os.getenv("SERPER_DEV_API_KEY"):
         flight_info = serperdev_search.get_flight_data(
@@ -81,7 +81,7 @@ def flight_information_tool(
             arrival_airport_code,
             outbound_date,
             currency,
-            inbound_date,
+            return_date,
         )
     else:
         return "No flight information available."

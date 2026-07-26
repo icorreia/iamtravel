@@ -72,13 +72,13 @@ class TestArgumentNormalization:
             outbound_date=" 2026-08-14 ",
         )
 
-        _, _, _, departure, arrival, outbound, currency, inbound = captured_backends["serpapi"]
+        _, _, _, departure, arrival, outbound, currency, return_leg = captured_backends["serpapi"]
         assert (departure, arrival, currency) == ("LIS", "HKG", "EUR")
         assert outbound == "2026-08-14"
-        assert inbound == ""
+        assert return_leg == ""
 
-    def test_whitespace_only_inbound_date_means_one_way(self, captured_backends):
-        call_tool(inbound_date="   ")
+    def test_whitespace_only_return_date_means_one_way(self, captured_backends):
+        call_tool(return_date="   ")
 
         assert captured_backends["serpapi"][-1] == ""
 
@@ -97,22 +97,22 @@ class TestDateErrors:
         assert "YYYY-MM-DD" in result
         assert not captured_backends, "no backend should be called with an invalid date"
 
-    def test_invalid_inbound_date_returns_guidance(self, captured_backends):
-        result = call_tool(inbound_date="28th of August")
+    def test_invalid_return_date_returns_guidance(self, captured_backends):
+        result = call_tool(return_date="28th of August")
 
-        assert "Invalid inbound_date '28th of August'" in result
+        assert "Invalid return_date '28th of August'" in result
         assert "YYYY-MM-DD" in result
         assert not captured_backends
 
     def test_return_before_departure_is_rejected(self, captured_backends):
-        result = call_tool(outbound_date="2026-08-14", inbound_date="2026-08-01")
+        result = call_tool(outbound_date="2026-08-14", return_date="2026-08-01")
 
         assert "2026-08-01" in result and "2026-08-14" in result
         assert "before the departure date" in result
         assert not captured_backends
 
     def test_same_day_return_is_allowed(self, captured_backends):
-        call_tool(outbound_date="2026-08-14", inbound_date="2026-08-14")
+        call_tool(outbound_date="2026-08-14", return_date="2026-08-14")
 
         assert "serpapi" in captured_backends
 
@@ -150,7 +150,7 @@ class TestBackendSelection:
         SerpApi's side of this is covered by the default path above, which now
         routes to it; this pins the Serper.dev fallback against the same tuple.
         """
-        call_tool(inbound_date="2026-08-28")
+        call_tool(return_date="2026-08-28")
 
         assert captured_backends["serperdev"] == (
             "pt",
@@ -170,7 +170,7 @@ class TestToolSchema:
     def test_required_and_optional_arguments(self):
         schema = flight_information_tool_schema()
 
-        assert schema["inbound_date"] is False, "inbound_date must stay optional (one-way trips)"
+        assert schema["return_date"] is False, "return_date must stay optional (one-way trips)"
         for name in (
             "current_country_code",
             "current_city",
