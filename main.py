@@ -6,6 +6,7 @@ load_dotenv()
 import signal
 import sys
 import uuid
+from datetime import date, timedelta
 
 from iamengine.agents.supervisor import get_supervisor, invoke_supervisor
 
@@ -13,7 +14,15 @@ style = {'reset': '\033[0m', 'bold': '\033[1m', 'cyan': '\033[96m', 'yellow': '\
 
 # Global literals
 EXIT_COMMAND = "/exit"
-DEFAULT_QUESTION = "Today is July 01, 2026. What is the best flight between Lisbon and Hong Kong in August?"
+# The canned /default question is dated relative to today so it never goes stale. The return
+# date derives from the outbound one, so the trip stays a week long whatever the lead time is.
+# WARN: These dates are defined at the process start-up. They will become outdated if the process runs past midnight.
+DEFAULT_OUTBOUND_DATE = date.today() + timedelta(weeks=4)
+DEFAULT_RETURN_DATE = DEFAULT_OUTBOUND_DATE + timedelta(weeks=1)
+DEFAULT_QUESTION = (
+    f"What is the best round-trip flight from Lisbon to Hong Kong, "
+    f"departing on {DEFAULT_OUTBOUND_DATE} and returning on {DEFAULT_RETURN_DATE}?"
+)
 USER_PROMPT = f"{style['bold']}{style['cyan']}You:{style['reset']} "
 GOODBYE_MESSAGE = f" {style['bold']}{style['green']}Goodbye!{style['reset']}"
 
