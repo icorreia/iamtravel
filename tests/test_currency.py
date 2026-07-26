@@ -1,11 +1,11 @@
-"""Tests for the currency exchange-rate tool (`tools/currency.py`)."""
+"""Tests for the currency exchange-rate tool (`iamengine/tools/currency.py`)."""
 
 import json
 
 import pytest
 import responses
 
-from tools import currency
+from iamengine.tools import currency
 
 SERPER_URL = "https://google.serper.dev/search"
 

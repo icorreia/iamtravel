@@ -3,8 +3,8 @@ from functools import lru_cache
 from langchain.agents import create_agent
 from langchain_core.tools import tool
 
-from tools.time import get_time
-from tools.weather import get_weather
+from iamengine.tools.time import get_time
+from iamengine.tools.weather import get_weather
 
 
 @lru_cache(maxsize=1)

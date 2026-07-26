@@ -1,4 +1,4 @@
-"""Tests for the SerpApi flight backend (`tools/flights/serpapi_search.py`).
+"""Tests for the SerpApi flight backend (`iamengine/tools/flightsearch/serpapi_search.py`).
 
 This backend talks through the `serpapi.Client` object rather than `requests`,
 so the client is stubbed instead of the HTTP layer.
@@ -11,7 +11,7 @@ import pytest
 import requests
 import serpapi
 
-from tools.flights import serpapi_search
+from iamengine.tools.flightsearch import serpapi_search
 
 SAMPLE_FLIGHT = {"price": 620, "total_duration": 900, "flights": [{"airline": "TAP"}]}
 
