@@ -8,6 +8,10 @@ from agents.season_agent import get_best_season
 
 memory = InMemorySaver()
 
+# Shown when the model returns a reply with no text at all, so the REPL always has
+# something to print.
+NO_REPLY_MESSAGE = "I did not get a usable answer for that. Could you rephrase the question?"
+
 
 def get_supervisor():
     supervisor = create_agent(
@@ -56,6 +60,10 @@ def invoke_supervisor(agent, config, question):
     """
     result = agent.invoke(input={"messages": [{"role": "user", "content": question}]}, config=config)
 
-    response = result["messages"][-1].content_blocks[0]["text"]
+    # `.text` joins every text block and yields "" when there are none. Indexing
+    # content_blocks[0] instead raises IndexError on a reply that carries no text,
+    # and picks the wrong block whenever the model leads with a tool call or a
+    # reasoning block rather than prose.
+    response = result["messages"][-1].text
 
-    return response
+    return response or NO_REPLY_MESSAGE

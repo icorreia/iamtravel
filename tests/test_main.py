@@ -55,6 +55,24 @@ class TestReplLoop:
 
         assert [call["question"] for call in repl.asked] == ["please /exit now"]
 
+    @pytest.mark.parametrize("blank", ["", "   ", "\t"])
+    def test_blank_input_is_not_sent_to_the_supervisor(self, repl, blank):
+        """A stray Enter reaches the model as a message with no content, which the
+        Gemini client drops — the reply then carries no text at all."""
+        repl.run([blank, "Flights to Tokyo?", "/exit"])
+
+        assert [call["question"] for call in repl.asked] == ["Flights to Tokyo?"]
+
+    def test_surrounding_whitespace_is_stripped_from_a_question(self, repl):
+        repl.run(["  Flights to Tokyo?  ", "/exit"])
+
+        assert repl.asked[0]["question"] == "Flights to Tokyo?"
+
+    def test_exit_still_works_with_surrounding_whitespace(self, repl):
+        repl.run(["  /exit  "])
+
+        assert repl.asked == []
+
 
 class TestConversationState:
     def test_one_supervisor_is_reused_for_the_whole_session(self, repl):
