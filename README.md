@@ -222,6 +222,69 @@ Configuration lives in `pyproject.toml`. `E501` (line length) is off because the
 `.gitlab-ci.yml` runs `lint` (ruff check + format check, published as a GitLab Code Quality report) and `pytest`
 (JUnit results plus a Cobertura coverage report) alongside the existing SAST and secret-detection jobs.
 
+## Roadmap
+
+Planned work, in dependency order. The rationale for the first four items is in
+[claude-discussions/production-scale.md](claude-discussions/production-scale.md); each was chosen over a
+named alternative rather than by default.
+
+| # | Item | Status |
+| --- | --- | --- |
+| 1 | Async streaming agent invocation (`astream_events`), transport-agnostic | In progress |
+| 2 | `PostgresSaver` in place of `InMemorySaver`; `thread_id` per conversation rather than per process | Planned |
+| 3 | FastAPI layer exposing the supervisor over SSE | Planned |
+| 4 | React + Vite + TypeScript SPA, served as static files by FastAPI | Planned |
+| 5 | Single-agent benchmark harness | Planned |
+| 6 | Caching, auth and rate limiting | Before any real traffic |
+
+Steps 1 and 2 are prerequisites for 3 and 4 — building the UI first means building it twice.
+
+### Single-agent benchmark harness
+
+The one item that measures rather than adds. Full design in
+[claude-discussions/single-agent-benchmark.md](claude-discussions/single-agent-benchmark.md).
+
+The supervisor + sub-agent-as-tool pattern is a **trade**, and this repo currently asserts nothing about
+its price. A flat agent holding all four leaf tools answers a flight question in roughly half the model
+round-trips, so the hierarchy is expected to cost *more* per query, on both tokens and latency. What it
+buys is small single-purpose prompts, independently testable sub-agents, and a supervisor context that
+never accumulates tool-level detail. The harness exists to put a number on that cost.
+
+Three arms, because the current design changes two variables at once — topology **and** model tier:
+
+| Arm | Topology | Models | Isolates |
+| --- | --- | --- | --- |
+| **A** | Flat agent, all four leaf tools | `gemini-3.5-flash` | Baseline |
+| **B** | Supervisor → 2 sub-agents (current design) | `3.5-flash` + `3.1-flash-lite` | The shipped system |
+| **C** | Supervisor → 2 sub-agents | `3.5-flash` throughout | Topology cost, tiering removed |
+
+Comparing only A against B would credit the topology with a saving that tiering is probably responsible
+for.
+
+Design constraints, in short:
+
+- **Upstream responses are replayed from committed cassettes**, reusing the `responses` / stub-client
+  approach in `tests/conftest.py`. Both arms then see byte-identical tool output, upstream variance
+  leaves the measurement, and repeat runs are free. The figure this yields is **LLM-path latency, not
+  end-to-end latency** — real end-to-end time is dominated by the flight API.
+- **Quality is scored alongside cost**, via a deterministic per-query rubric (correct IATA codes, dates
+  echoed correctly, price in the requested currency, one-way handled as one-way). Without it the
+  benchmark rewards whichever arm answers badly the fastest.
+- **Tokens are split per model tier**, since that is where any real saving lives. `usage_metadata` is the
+  in-process source; a LangSmith trace is the cross-check on tier attribution.
+- **A fixed, committed query set**, including the underspecified and ambiguous cases where the
+  supervisor's extra turns are supposed to earn their cost, with 3–5 repeats per query and medians
+  reported rather than single runs.
+
+It lives in `benchmarks/`, **not** `tests/`: it needs a real `GEMINI_API_KEY`, costs money, and takes
+minutes — all three are things the test suite is deliberately built to avoid, and `tests/conftest.py`
+scrubs the very key it requires. Results are committed as JSON plus a `RESULTS.md` write-up, so the
+numbers are reviewable without re-running them.
+
+```bash
+uv run python -m benchmarks.run --arms A,B,C --repeats 5   # planned interface
+```
+
 ## Known limitations
 
 - **Airport codes are resolved by the LLM, not a lookup table.** The supervisor and flight agent convert city names 
@@ -231,4 +294,3 @@ Configuration lives in `pyproject.toml`. `E501` (line length) is off because the
 - **`iamengine/tools/time.py` is a placeholder** — it always answers "It's 9am", regardless of the city.
 - **`serperdev_search.py` prints the raw API response** to stdout, which is noisy during a REPL session.
 - Conversation memory is in-process only; restarting `main.py` starts a fresh thread.
-- There is no automated test suite or lint configuration in this repo.
