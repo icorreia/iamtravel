@@ -8,11 +8,13 @@ a model reply is unwrapped — not the model's behaviour.
 import os
 import subprocess
 import sys
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
-from langchain_core.messages import AIMessage
+from langchain.agents import create_agent
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain_core.messages import AIMessage, SystemMessage
 
 from iamengine.agents import flight_agent, season_agent, supervisor
 
@@ -66,33 +68,53 @@ class TestSupervisorPrompt:
     modules depend on (IATA codes, ISO dates, a currency code, today's date)."""
 
     def test_injects_todays_date(self):
-        rendered = self._system_prompt()
-        assert datetime.now().strftime("%Y-%m-%d") in rendered
+        assert datetime.now().strftime("%Y-%m-%d") in supervisor.build_system_prompt()
+
+    def test_resolves_the_date_when_called_not_when_imported(self):
+        """The server compiles one supervisor and keeps it past midnight, so the
+        date has to come from the call rather than from module import time."""
+        rendered = supervisor.build_system_prompt(date(2027, 1, 1))
+
+        assert "2027-01-01" in rendered
+        assert datetime.now().strftime("%Y-%m-%d") not in rendered
 
     def test_states_the_formats_the_tools_expect(self):
-        rendered = self._system_prompt()
+        rendered = supervisor.build_system_prompt()
 
         assert "IATA" in rendered
         assert "YYYY-MM-DD" in rendered
         assert "3-letter code" in rendered
 
     def test_names_both_routing_tools(self):
-        rendered = self._system_prompt()
+        rendered = supervisor.build_system_prompt()
 
         assert "get_best_flights" in rendered
         assert "get_best_season" in rendered
 
-    @staticmethod
-    def _system_prompt():
-        """Re-render the prompt the same way `get_supervisor` does.
+    def test_the_middleware_hands_the_prompt_to_the_model(self):
+        """Rendering the prompt is not enough -- it has to reach the model.
 
-        The compiled graph does not expose its system prompt, so this reads the
-        source of truth directly rather than reaching into langgraph internals.
+        Driven through `create_agent` with a spy model rather than by calling the
+        middleware object directly, so this breaks if langchain changes how
+        `@dynamic_prompt` is applied.
         """
-        import inspect
+        seen = []
 
-        source = inspect.getsource(supervisor.get_supervisor)
-        return source.replace('{datetime.now().strftime("%Y-%m-%d")}', datetime.now().strftime("%Y-%m-%d"))
+        class SpyModel(GenericFakeChatModel):
+            def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+                seen.append(messages)
+                return super()._generate(messages, stop=stop, run_manager=run_manager, **kwargs)
+
+        agent = create_agent(
+            model=SpyModel(messages=iter([AIMessage(content="ok")])),
+            tools=[],
+            middleware=[supervisor._todays_date_prompt],
+        )
+        agent.invoke({"messages": [{"role": "user", "content": "hi"}]})
+
+        system_message = seen[0][0]
+        assert isinstance(system_message, SystemMessage)
+        assert date.today().isoformat() in system_message.content
 
 
 class TestInvokeSupervisor:
