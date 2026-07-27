@@ -230,14 +230,26 @@ named alternative rather than by default.
 
 | # | Item | Status |
 | --- | --- | --- |
-| 1 | Async streaming agent invocation (`astream_events`), transport-agnostic | In progress |
-| 2 | `PostgresSaver` in place of `InMemorySaver`; `thread_id` per conversation rather than per process | Planned |
-| 3 | FastAPI layer exposing the supervisor over SSE | Planned |
+| 1 | Async streaming agent invocation (`astream_events`), transport-agnostic | **Done** |
+| 2 | FastAPI layer exposing the supervisor over SSE, on the in-process checkpointer | Planned |
+| 3 | `AsyncPostgresSaver` in place of `InMemorySaver`; `thread_id` per conversation rather than per process | Planned |
 | 4 | React + Vite + TypeScript SPA, served as static files by FastAPI | Planned |
 | 5 | Single-agent benchmark harness | Planned |
 | 6 | Caching, auth and rate limiting | Before any real traffic |
 
-Steps 1 and 2 are prerequisites for 3 and 4 — building the UI first means building it twice.
+Step 1 is a prerequisite for everything after it: building a UI against a blocking supervisor would mean
+building it twice.
+
+Persistence (3) deliberately lands *after* the API (2) rather than before. Shipping the endpoint on the
+existing `InMemorySaver` gives a streaming endpoint that can be verified with `curl` before a database is
+in the picture, so a failure at that point is unambiguously in the streaming code. It also isolates one
+supply risk: `psycopg[binary]` may not publish wheels for the pinned Python 3.14, and discovering that
+first would block work that does not depend on it.
+
+It must be `AsyncPostgresSaver`, not `PostgresSaver` — the synchronous saver inherits `aput`/`aget_tuple`
+from the base class, where they raise `NotImplementedError`, so it would fail on the first token of the
+first streamed request. `InMemorySaver` overrides all four async methods, which is why step 2 works
+without it.
 
 ### Single-agent benchmark harness
 
